@@ -116,7 +116,7 @@ const Compare: React.FC = () => {
           </span>
         </div>
 
-        <label htmlFor="column2">Column of second file's sheet:</label>
+        <label htmlFor="column2">Column of second file&apos;s sheet:</label>
         <div className={styles.tooltip}>
           <input type="number" ref={column2Ref} className={styles.file_input} />
           <span className={styles.tooltiptext}>

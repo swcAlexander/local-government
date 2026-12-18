@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import localFont from 'next/font/local';
 import './globals.css';
 import Header from './(components)/Header/page';
@@ -21,6 +21,11 @@ export const metadata: Metadata = {
     'Засоби та застосунки для роботи у старостинському окрузі Куликовичі',
 };
 
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+};
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -31,9 +36,9 @@ export default function RootLayout({
     <html lang="en">
         <link
           rel="preload"
-          href="/depositphotos.png"
+          href="/depositphotos-cropped.png"
           as="image"
-          type="image/jpeg"
+          type="image/png"
         />
         <body className={`${geistSans.variable} ${geistMono.variable}`}>
           <Header />

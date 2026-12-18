@@ -1,101 +1,91 @@
 .compareForm {
-  // background-color: rgba(16, 86, 82, .75);
-  //   display: flex;
-  border-top: 2px solid var(--accent-color);
-  border-bottom: 2px solid var(--accent-color);
-  padding: 20px;
   width: 100%;
   max-width: 600px;
-  margin: 20px auto;
-  // border-radius: 8px;
-  font-family: 'Courier New', Courier, monospace;
+  margin: 16px auto;
+  padding: 16px;
+  border-top: 2px solid var(--accent-color);
+  border-bottom: 2px solid var(--accent-color);
   box-shadow: 0 0 10px rgba(0, 0, 0, 0.3);
 
   label {
     display: block;
-    font-size: 18px;
     margin-bottom: 8px;
+    font-size: 1rem;
   }
 
-  .tooltip {
-    position: relative;
-    display: inline-block;
-    margin-bottom: 20px;
+  input[type='file'],
+  input[type='number'] {
     width: 100%;
-
-    &:hover .tooltiptext {
-      visibility: visible;
-      opacity: 1;
-    }
-
-    input[type='file'],
-    input[type='number'] {
-      display: block;
-      margin-top: 5px;
-      width: 50%;
-      padding: 5px;
-      border: var(--accent-border-color) 1px solid;
-      border-radius: 4px;
-      font-size: 16px;
-      transition: border 0.3s ease-in-out;
-
-      &:focus {
-        outline: none;
-      }
-    }
-
-    .tooltiptext {
-      visibility: hidden;
-      width: 250px;
-      color: var(--secondery-white-color);
-      background-color: var(--accent-border-color);
-      text-align: center;
-      border-radius: 6px;
-      padding: 10px;
-      position: absolute;
-      z-index: 1;
-      bottom: 100%;
-      left: 50%;
-      transform: translateX(-50%);
-      opacity: 0;
-      transition: opacity 0.3s ease-in-out;
-      font-size: 14px;
-      font-style: italic;
-
-      &:before {
-        content: '';
-        position: absolute;
-        top: 100%;
-        left: 50%;
-        transform: translateX(-50%);
-
-      }
-    }
-  }
-
-  .custom_upload {
-    margin-top: 20px;
-    font-weight: bold;
+    min-height: 44px;
+    display: block;
+    margin-top: 4px;
+    padding: 8px;
+    border: 1px solid var(--accent-border-color);
+    border-radius: 4px;
+    background: var(--bg-color);
+    color: var(--text-color);
+    font-size: 16px;
   }
 
   button[type='submit'] {
+    width: 100%;
+    min-height: 48px;
     display: block;
-    margin: 0 auto;
+    margin: 16px auto 0;
     padding: 12px 20px;
-    color: #fff;
-    font-size: 18px;
-    border: none;
+    border: 0;
     border-radius: 6px;
-    background-color: var(--accent-border-color);
-    cursor: pointer;
-    transition: background-color 0.3s ease-in-out, transform 0.2s;
+    background: var(--accent-border-color);
+    color: #fff;
+    font-size: 1rem;
+  }
+}
 
-    &:hover {
-      transform: scale(1.05);
+.tooltip {
+  position: relative;
+  width: 100%;
+  margin-bottom: 16px;
+}
+
+.tooltiptext {
+  display: none;
+  width: min(250px, calc(100vw - 32px));
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  z-index: 4;
+  transform: translateX(-50%);
+  padding: 8px;
+  border-radius: 6px;
+  background: var(--accent-border-color);
+  color: #fff;
+  text-align: center;
+  font-size: 0.875rem;
+}
+
+.tooltip:hover .tooltiptext,
+.tooltip:focus-within .tooltiptext {
+  display: block;
+}
+
+@media (hover: none) {
+  .tooltiptext {
+    display: none;
+  }
+}
+
+@media screen and (min-width: 768px) {
+  .compareForm {
+    margin: 20px auto;
+    padding: 20px;
+
+    input[type='file'],
+    input[type='number'] {
+      max-width: 50%;
     }
 
-    &:active {
-      transform: scale(1);
+    button[type='submit'] {
+      width: auto;
     }
   }
 }

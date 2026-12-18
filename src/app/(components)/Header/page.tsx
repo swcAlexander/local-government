@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import useTheme from '@/api/hooks/use-theme';
 import styles from './page.module.scss';
 
@@ -10,6 +10,20 @@ const Header: React.FC = () => {
   const toggleMenu = () => {
     setIsMenuOpen(!isMenuOpen);
   };
+
+  useEffect(() => {
+    document.body.style.overflow = isMenuOpen ? 'hidden' : '';
+
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setIsMenuOpen(false);
+    };
+    window.addEventListener('keydown', closeOnEscape);
+
+    return () => {
+      document.body.style.overflow = '';
+      window.removeEventListener('keydown', closeOnEscape);
+    };
+  }, [isMenuOpen]);
 
   const handleThemeChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const newTheme = event.target.value as 'light' | 'dark';
@@ -24,6 +38,9 @@ const Header: React.FC = () => {
             isMenuOpen ? styles.is_active : ''
           }`}
           type="button"
+          aria-label={isMenuOpen ? 'Закрити меню' : 'Відкрити меню'}
+          aria-expanded={isMenuOpen}
+          aria-controls="main-navigation"
           onClick={toggleMenu}>
           <span className={styles.hamburger_box}>
             <span className={styles.hamburger_inner}></span>
@@ -181,27 +198,28 @@ const Header: React.FC = () => {
         </a>
       </div>
       <nav
+        id="main-navigation"
         className={`${styles.navigation} ${
           isMenuOpen ? styles.is_active : ''
         }`}>
         <ul className={styles.nav_list}>
           <li className={styles.nav_list__item}>
-            <a className={styles.nav_list__link} href="/pages/map">
+            <a className={styles.nav_list__link} href="/pages/map" onClick={() => setIsMenuOpen(false)}>
               OpenStreetMap
             </a>
           </li>
           <li className={styles.nav_list__item}>
-            <a className={styles.nav_list__link} href="/pages/tools">
+            <a className={styles.nav_list__link} href="/pages/tools" onClick={() => setIsMenuOpen(false)}>
               Excel & PDF Tools
             </a>
           </li>
           <li className={styles.nav_list__item}>
-            <a className={styles.nav_list__link} href="/pages/household">
+            <a className={styles.nav_list__link} href="/pages/household" onClick={() => setIsMenuOpen(false)}>
               E-Household Book
             </a>
           </li>
           <li className={styles.nav_list__item}>
-            <a className={styles.nav_list__link} href="/pages/about">
+            <a className={styles.nav_list__link} href="/pages/about" onClick={() => setIsMenuOpen(false)}>
               About
             </a>
           </li>

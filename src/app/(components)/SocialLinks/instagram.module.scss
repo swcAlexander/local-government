@@ -158,3 +158,55 @@
   color: #ccc;
   padding-top: 5px;
 }
+
+.tooltip_container,
+.icon {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+@media (hover: none), (pointer: coarse) {
+  .tooltip_container .tooltip {
+    top: 0 !important;
+    opacity: 0 !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
+  }
+
+  .tooltip_container:hover .tooltip {
+    top: 0;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+  }
+
+  .icon:hover .layer,
+  .icon:active .layer,
+  .icon:focus .layer {
+    transform: none;
+  }
+
+  .icon:hover .layer span,
+  .icon:active .layer span,
+  .icon:focus .layer span {
+    transform: none !important;
+  }
+
+  .icon .layer span,
+  .icon .layer span:nth-child(n) {
+    transform: none !important;
+    box-shadow: none !important;
+  }
+
+  .icon:hover .text,
+  .icon:active .text,
+  .icon:focus .text {
+    bottom: -5px !important;
+    opacity: 0 !important;
+  }
+
+  .icon .text {
+    bottom: -5px !important;
+    opacity: 0 !important;
+  }
+}

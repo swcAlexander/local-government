@@ -5,7 +5,7 @@ import styles from './comparison.module.scss'
 export default function Merging() {
     return (
     <form className={styles.compareForm}>
-        <h2>Об'єднання PDF</h2>
+        <h2>Об&#39;єднання PDF</h2>
         <div className={styles.tooltip}>
             <div className="in-folder">
             <div className="front-side">
@@ -25,7 +25,7 @@ export default function Merging() {
         </div>
 
         <button type="submit" id="compressMerge" className="tools-section__button">
-            Об'єднати
+            Об&#39;єднати
         </button>
         <ul id="fileList"></ul>
         {/* Список доданих файлів */}

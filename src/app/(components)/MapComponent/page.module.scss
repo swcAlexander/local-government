@@ -1,6 +1,13 @@
 .map {
-  height: 67vh;
+  height: calc(100dvh - 64px);
+  min-height: 360px;
   width: 100%;
+}
+
+@media screen and (min-width: 768px) {
+  .map {
+    height: 67vh;
+  }
 }
 
 .context-menu {

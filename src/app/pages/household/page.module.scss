@@ -1,13 +1,33 @@
 .mainpage {
-    width: 70%;
-    margin-left: auto;
-    margin-right: auto;
-
+  width: 100%;
+  max-width: 1200px;
+  min-height: calc(100dvh - 64px);
+  margin: 0 auto;
+  padding: 16px;
 }
+
 .blockButton {
-    align-items: center;
-    padding: 15px;
+  width: 100%;
+  min-height: 48px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px 16px;
+  border: 1px solid var(--accent-color);
+  border-radius: 6px;
+  color: var(--text-color);
+  font-size: 1.125rem;
+  text-align: center;
+}
+
+@media screen and (min-width: 768px) {
+  .mainpage {
+    min-height: calc(100dvh - 120px);
+    width: 70%;
+    padding: 30px 0;
+  }
+
+  .blockButton {
     width: fit-content;
-    border: 1px solid var(--accent-color);
-    font-size: 1.3rem;
+  }
 }

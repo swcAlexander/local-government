@@ -26,6 +26,22 @@
     background: var(--accent-border-color);
     color: #fff;
   }
+
+  label {
+    display: flex;
+    min-height: 44px;
+    align-items: center;
+    gap: 10px;
+
+    input[type='checkbox'] {
+      width: 20px;
+      min-height: 20px;
+    }
+  }
+}
+
+.error {
+  color: #b42318;
 }
 
 @media screen and (min-width: 768px) {

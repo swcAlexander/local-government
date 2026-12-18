@@ -6,6 +6,43 @@
   padding: 16px;
 }
 
+.mainpage h1 {
+  margin-bottom: 16px;
+  font-size: clamp(1.5rem, 5vw, 2.25rem);
+}
+
+.authNotice {
+  max-width: 620px;
+  padding: 16px;
+  border: 1px solid var(--secondary-bg-color);
+  border-radius: 10px;
+  background: var(--bg-color);
+}
+
+.tableWrap {
+  width: 100%;
+  margin-top: 20px;
+  overflow-x: auto;
+  border: 1px solid var(--secondary-bg-color);
+}
+
+.table {
+  width: 100%;
+  min-width: 620px;
+  border-collapse: collapse;
+
+  th,
+  td {
+    padding: 12px;
+    border-bottom: 1px solid var(--secondary-bg-color);
+    text-align: left;
+  }
+
+  th {
+    background: var(--secondary-bg-color);
+  }
+}
+
 .blockButton {
   width: 100%;
   min-height: 48px;

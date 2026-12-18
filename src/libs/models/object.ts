@@ -46,6 +46,12 @@ const groundSchema = new Schema({
     
 })
 const objectSchema = new Schema({
+    owner: {
+        type: Schema.Types.ObjectId,
+        ref: 'user',
+        required: true,
+        index: true,
+    },
     account: {
         type: String,
         required: true,
@@ -78,5 +84,6 @@ objectSchema.pre('findOneAndUpdate', runValidateAtupdate);
 objectSchema.post('findOneAndUpdate', handlleSaveError);
 objectSchema.post('save', handlleSaveError);
 
-const Object = mongoose.model("Object", objectSchema);
+const Object =
+  mongoose.models.Object || mongoose.model("Object", objectSchema);
 export default Object;

@@ -1,10 +1,19 @@
 'use client';
 import { useEffect, useState } from 'react';
+import Image from 'next/image';
+import { signIn, signOut, useSession } from 'next-auth/react';
 import useTheme from '@/api/hooks/use-theme';
 import styles from './page.module.scss';
 
 const Header: React.FC = () => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [isAuthOpen, setIsAuthOpen] = useState(false);
+  const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [authError, setAuthError] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const { data: session, status } = useSession();
   const { theme, setTheme } = useTheme();
 
   const toggleMenu = () => {
@@ -29,6 +38,42 @@ const Header: React.FC = () => {
     const newTheme = event.target.value as 'light' | 'dark';
     setTheme(newTheme);
     localStorage.setItem('theme', newTheme);
+  };
+
+  const handleCredentialsSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setAuthError('');
+    setIsSubmitting(true);
+
+    try {
+      if (authMode === 'register') {
+        const response = await fetch('/api/auth/register', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, password }),
+        });
+        const data = await response.json();
+        if (!response.ok) {
+          setAuthError(data.error || 'Не вдалося зареєструвати користувача.');
+          return;
+        }
+      }
+
+      const result = await signIn('credentials', {
+        email,
+        password,
+        redirect: false,
+      });
+      if (result?.error) {
+        setAuthError('Неправильний email або пароль.');
+      } else {
+        setIsAuthOpen(false);
+        setPassword('');
+        setEmail('');
+      }
+    } finally {
+      setIsSubmitting(false);
+    }
   };
   return (
     <header className={styles.site_header}>
@@ -194,8 +239,109 @@ const Header: React.FC = () => {
             />
           </svg>
           <span className={styles.header_text}>Local Government</span>
-          <p className={styles.contacts}>Email: info@localgov.com</p>
         </a>
+      </div>
+      <div className={styles.auth}>
+        {status === 'loading' ? (
+          <span className={styles.authLoading} aria-label="Завантаження сесії" />
+        ) : session?.user ? (
+          <>
+            <button
+              type="button"
+              className={styles.profileButton}
+              aria-expanded={isAuthOpen}
+              onClick={() => setIsAuthOpen((open) => !open)}
+            >
+              {session.user.image ? (
+                <Image
+                  src={session.user.image}
+                  alt=""
+                  width={44}
+                  height={44}
+                  unoptimized
+                />
+              ) : (
+                <span>{(session.user.email || 'U').slice(0, 1).toUpperCase()}</span>
+              )}
+            </button>
+            {isAuthOpen && (
+              <div className={styles.authMenu}>
+                <strong>{session.user.email}</strong>
+                <button type="button" onClick={() => signOut()}>
+                  Вийти
+                </button>
+              </div>
+            )}
+          </>
+        ) : (
+          <>
+            <button
+              type="button"
+              className={styles.signInButton}
+              aria-expanded={isAuthOpen}
+              onClick={() => setIsAuthOpen((open) => !open)}
+            >
+              Увійти
+            </button>
+            {isAuthOpen && (
+              <div className={styles.authMenu}>
+                <button
+                  type="button"
+                  className={styles.googleButton}
+                  onClick={() => signIn('google', { callbackUrl: '/' })}
+                >
+                  Увійти через Google
+                </button>
+                <div className={styles.authDivider}>
+                  <span>або</span>
+                </div>
+                <div className={styles.authTabs}>
+                  <button
+                    type="button"
+                    className={authMode === 'login' ? styles.active : ''}
+                    onClick={() => setAuthMode('login')}
+                  >
+                    Вхід
+                  </button>
+                  <button
+                    type="button"
+                    className={authMode === 'register' ? styles.active : ''}
+                    onClick={() => setAuthMode('register')}
+                  >
+                    Реєстрація
+                  </button>
+                </div>
+                <form className={styles.authForm} onSubmit={handleCredentialsSubmit}>
+                  <input
+                    type="email"
+                    value={email}
+                    onChange={(event) => setEmail(event.target.value)}
+                    placeholder="Email"
+                    autoComplete="email"
+                    required
+                  />
+                  <input
+                    type="password"
+                    value={password}
+                    onChange={(event) => setPassword(event.target.value)}
+                    placeholder="Пароль"
+                    autoComplete={authMode === 'register' ? 'new-password' : 'current-password'}
+                    minLength={6}
+                    required
+                  />
+                  {authError && <p className={styles.authError}>{authError}</p>}
+                  <button type="submit" disabled={isSubmitting}>
+                    {isSubmitting
+                      ? 'Зачекайте...'
+                      : authMode === 'register'
+                        ? 'Створити акаунт'
+                        : 'Увійти'}
+                  </button>
+                </form>
+              </div>
+            )}
+          </>
+        )}
       </div>
       <nav
         id="main-navigation"

@@ -3,6 +3,7 @@ import localFont from 'next/font/local';
 import './globals.css';
 import Header from './(components)/Header/page';
 import Footer from './(components)/Footer/page';
+import AuthProvider from './auth-provider';
 
 const geistSans = localFont({
   src: './fonts/GeistVF.woff',
@@ -41,9 +42,11 @@ export default function RootLayout({
           type="image/png"
         />
         <body className={`${geistSans.variable} ${geistMono.variable}`}>
-          <Header />
-          {children}
-          <Footer />
+          <AuthProvider>
+            <Header />
+            {children}
+            <Footer />
+          </AuthProvider>
         </body>
       </html>
   );

@@ -83,26 +83,28 @@ const HouseholdForm = ({ household, onSaved, onBusyChange }: Props) => {
   return (
     <form className={styles.addForm} onSubmit={handleSubmit}>
       <h1>{household ? 'Редагувати господарство' : 'Додати господарство'}</h1>
-      <label className={styles.field}>
-        № об&apos;єкта
-        <input name="account" type="text" placeholder="№ об'єкта" defaultValue={household?.account ?? ''} required />
-      </label>
-      <label className={styles.field}>
-        Рік побудови
-        <input name="year" type="number" placeholder="Рік побудови" defaultValue={household?.year ?? ''} required />
-      </label>
-      <label className={styles.field}>
-        Загальна площа
-        <input name="totalArea" type="number" min="0" step="0.01" placeholder="Загальна площа" defaultValue={household?.totalArea ?? ''} required />
-      </label>
-      <label className={styles.field}>
-        Житлова площа
-        <input name="livinSpace" type="number" min="0" step="0.01" placeholder="Житлова площа" defaultValue={household?.livinSpace ?? ''} />
-      </label>
-      <label className={styles.field}>
-        Кількість кімнат
-        <input name="numberOfRooms" type="number" min="0" placeholder="Кількість кімнат" defaultValue={household?.numberOfRooms ?? ''} />
-      </label>
+      <div className={styles.fieldGroup}>
+        <label className={styles.field}>
+          <span>№ об&apos;єкта</span>
+          <input name="account" type="text" placeholder="№ об'єкта" defaultValue={household?.account ?? ''} required />
+        </label>
+        <label className={styles.field}>
+          <span>Рік побудови</span>
+          <input name="year" type="number" placeholder="Рік побудови" defaultValue={household?.year ?? ''} required />
+        </label>
+        <label className={styles.field}>
+          <span>Загальна площа</span>
+          <input name="totalArea" type="number" min="0" step="0.01" placeholder="Загальна площа" defaultValue={household?.totalArea ?? ''} required />
+        </label>
+        <label className={styles.field}>
+          <span>Житлова площа</span>
+          <input name="livinSpace" type="number" min="0" step="0.01" placeholder="Житлова площа" defaultValue={household?.livinSpace ?? ''} />
+        </label>
+        <label className={styles.field}>
+          <span>Кількість кімнат</span>
+          <input name="numberOfRooms" type="number" min="0" placeholder="Кількість кімнат" defaultValue={household?.numberOfRooms ?? ''} />
+        </label>
+      </div>
       <label>
         <input name="empty" type="checkbox" defaultChecked={household?.empty ?? false} />
         Об&apos;єкт пустує
@@ -112,12 +114,14 @@ const HouseholdForm = ({ household, onSaved, onBusyChange }: Props) => {
       <AddressFields address={household?.address} />
 
       <h2>Земля</h2>
-      {groundFields.map(({ name, label }) => (
-        <label key={name} className={styles.field}>
-          {label}
-          <input name={name} type="number" min="0" step="0.0001" placeholder={label} defaultValue={household?.ground?.[name] ?? ''} />
-        </label>
-      ))}
+      <div className={styles.fieldGroup}>
+        {groundFields.map(({ name, label }) => (
+          <label key={name} className={styles.field}>
+            <span>{label}</span>
+            <input name={name} type="number" min="0" step="0.0001" placeholder={label} defaultValue={household?.ground?.[name] ?? ''} />
+          </label>
+        ))}
+      </div>
 
       {error && <p className={styles.error} role="alert">{error}</p>}
       <button type="submit" disabled={isSubmitting}>

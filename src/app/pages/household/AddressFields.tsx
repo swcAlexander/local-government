@@ -1,4 +1,4 @@
-import styles from './page.module.scss';
+import styles from './addHouseBlock/styles.module.scss';
 
 export type Address = {
   settlement: string;
@@ -13,17 +13,17 @@ export const addressFromForm = (form: FormData): Address => ({
 });
 
 const AddressFields = ({ address }: { address?: Partial<Address> }) => (
-  <div className={styles.addressFields}>
-    <label>
-      Населений пункт
+  <div className={styles.fieldGroup}>
+    <label className={styles.field}>
+      <span>Населений пункт</span>
       <input name="settlement" type="text" defaultValue={address?.settlement ?? ''} />
     </label>
-    <label>
-      Вулиця
+    <label className={styles.field}>
+      <span>Вулиця</span>
       <input name="street" type="text" defaultValue={address?.street ?? ''} />
     </label>
-    <label>
-      Номер будинку
+    <label className={styles.field}>
+      <span>Номер будинку</span>
       <input name="houseNumber" type="text" defaultValue={address?.houseNumber ?? ''} />
     </label>
   </div>

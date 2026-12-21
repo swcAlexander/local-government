@@ -81,29 +81,6 @@
   cursor: pointer;
 }
 
-form .addressFields {
-  display: grid;
-  gap: 12px;
-
-  label {
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    gap: 4px;
-    font-size: 0.875rem;
-  }
-
-  input {
-    width: 100%;
-    min-height: 44px;
-    padding: 10px 12px;
-    border: 1px solid var(--accent-border-color);
-    border-radius: 4px;
-    background: var(--bg-color);
-    color: var(--text-color);
-  }
-}
-
 .error {
   margin-top: 12px;
   color: #b42318;
@@ -143,9 +120,5 @@ form .addressFields {
 
   .blockButton {
     width: fit-content;
-  }
-
-  form .addressFields {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }

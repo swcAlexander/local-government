@@ -20,11 +20,12 @@ export async function POST(req: Request, { params }: { params: { id: string } })
         name: String(body.name || "").trim(),
         fatherName: String(body.fatherName || "").trim(),
         birthday: body.birthday,
-        dateOfRegistration: body.dateOfRegistration,
+        dateOfRegistration: body.dateOfRegistration || undefined,
         dateOfDischarge: body.dateOfDischarge || undefined,
         isOwner: Boolean(body.isOwner),
     };
-    if (!member.surname || !member.name || !member.fatherName || !member.birthday || !member.dateOfRegistration) {
+    if (!member.surname || !member.name || !member.fatherName || !member.birthday ||
+        (member.dateOfDischarge && !member.dateOfRegistration)) {
         return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
     }
 
@@ -42,8 +43,11 @@ export async function POST(req: Request, { params }: { params: { id: string } })
     household.householdMembers.push(member);
     try {
         await household.save();
-    } catch {
-        return NextResponse.json({ error: "Invalid data" }, { status: 400 });
+    } catch (error) {
+        if (error instanceof mongoose.Error.ValidationError) {
+            return NextResponse.json({ error: "Invalid data" }, { status: 400 });
+        }
+        throw error;
     }
     return NextResponse.json({ data: household }, { status: 201 });
 }

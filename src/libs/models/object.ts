@@ -6,7 +6,7 @@ const membersSchema = new Schema({
     surname: { type: String, required: true },
     fatherName: { type: String, required: true },
     birthday: { type: Date, required: true },
-    dateOfRegistration: { type: Date, required: true },
+    dateOfRegistration: { type: Date },
     dateOfDischarge: { type: Date },
     isOwner: { type: Boolean, default: false }
 });
@@ -85,6 +85,7 @@ const objectSchema = new Schema({
     address: addressSchema,
     ownership: membersSchema,
     householdMembers: {type: [membersSchema]},
+    familyRevision: { type: Number, default: 0 },
     ground: {type: groundSchema, required: true, }
     
 }, { versionKey: false, timestamps: true })

@@ -5,16 +5,18 @@ export const landKeys = [
 
 type LandKey = typeof landKeys[number];
 type Address = { settlement?: string; street?: string; houseNumber?: string };
-type Person = {
+export type Person = {
+  _id?: { toString(): string } | string;
   name?: string;
   surname?: string;
   fatherName?: string;
   birthday?: Date | string;
-  dateOfRegistration?: Date | string;
+  dateOfRegistration?: Date | string | null;
   dateOfDischarge?: Date | string | null;
 };
 
 export type StatisticsHousehold = {
+  _id?: { toString(): string } | string;
   account: string;
   address?: Address | null;
   ground?: Partial<Record<LandKey, number | null>> | null;
@@ -44,9 +46,9 @@ export class StatisticsDataError extends Error {
 }
 
 const label = (value?: string | null) => (value ?? '').trim().replace(/\s+/g, ' ');
-const key = (value?: string | null) => label(value).toLocaleLowerCase('uk-UA');
+export const addressKey = (value?: string | null) => label(value).toLocaleLowerCase('uk-UA');
 
-const dateOnly = (value?: Date | string | null): string | null => {
+export const dateOnly = (value?: Date | string | null): string | null => {
   if (!value) return null;
   const date = value instanceof Date ? value : new Date(value);
   return Number.isNaN(date.getTime()) ? null : date.toISOString().slice(0, 10);
@@ -60,10 +62,26 @@ export const kyivToday = (now: Date): string => {
   return `${part('year')}-${part('month')}-${part('day')}`;
 };
 
-const ageOn = (birthday: string, today: string): number => {
+export const ageOn = (birthday: string, today: string): number => {
   const years = Number(today.slice(0, 4)) - Number(birthday.slice(0, 4));
   return years - (today.slice(5) < birthday.slice(5) ? 1 : 0);
 };
+
+export function personStatus(person: Person, today: string) {
+  const birthday = dateOnly(person.birthday);
+  const registration = dateOnly(person.dateOfRegistration);
+  const discharge = dateOnly(person.dateOfDischarge);
+  const name = [label(person.surname), label(person.name), label(person.fatherName)];
+  if (!birthday || birthday > today || (person.dateOfRegistration && !registration) ||
+      (registration && registration < birthday) || (person.dateOfDischarge && !discharge) ||
+      (discharge && (!registration || discharge < registration)) || name.some((part) => !part)) {
+    return null;
+  }
+  return {
+    name: name.join(' '), birthday,
+    registered: Boolean(registration && registration <= today && (!discharge || discharge > today)),
+  };
+}
 
 const landUnits = (value: number, account: string): number => {
   const units = Math.round(value * 10000);
@@ -81,21 +99,21 @@ export function calculateStatistics(
 ): StatisticsResult {
   const settlements = new Map<string, string>();
   const streets = new Map<string, string>();
-  const settlementKey = key(filters.settlement);
-  const streetKey = key(filters.street);
+  const settlementKey = addressKey(filters.settlement);
+  const streetKey = addressKey(filters.street);
 
   for (const household of households) {
     const settlement = label(household.address?.settlement);
     const street = label(household.address?.street);
-    if (settlement && !settlements.has(key(settlement))) settlements.set(key(settlement), settlement);
-    if (street && (!settlementKey || key(settlement) === settlementKey) && !streets.has(key(street))) {
-      streets.set(key(street), street);
+    if (settlement && !settlements.has(addressKey(settlement))) settlements.set(addressKey(settlement), settlement);
+    if (street && (!settlementKey || addressKey(settlement) === settlementKey) && !streets.has(addressKey(street))) {
+      streets.set(addressKey(street), street);
     }
   }
 
   const selected = households.filter((household) =>
-    (!settlementKey || key(household.address?.settlement) === settlementKey) &&
-    (!streetKey || key(household.address?.street) === streetKey),
+    (!settlementKey || addressKey(household.address?.settlement) === settlementKey) &&
+    (!streetKey || addressKey(household.address?.street) === streetKey),
   );
   const units = Object.fromEntries(landKeys.map((name) => [name, 0])) as Record<LandKey, number>;
   const age80Plus: StatisticsResult['age80Plus'] = [];
@@ -103,7 +121,7 @@ export function calculateStatistics(
   let childrenCount = 0;
   const missingSettlementCount = households.filter((item) => !label(item.address?.settlement)).length;
   const missingStreetCount = households.filter((item) =>
-    (!settlementKey || key(item.address?.settlement) === settlementKey) && !label(item.address?.street),
+    (!settlementKey || addressKey(item.address?.settlement) === settlementKey) && !label(item.address?.street),
   ).length;
   let missingLandValues = 0;
   let invalidPeople = 0;
@@ -125,24 +143,19 @@ export function calculateStatistics(
         invalidPeople++;
         continue;
       }
-      const birthday = dateOnly(person.birthday);
-      const registration = dateOnly(person.dateOfRegistration);
-      const discharge = dateOnly(person.dateOfDischarge);
-      const name = [label(person.surname), label(person.name), label(person.fatherName)];
-      if (!birthday || !registration || birthday > today || registration < birthday ||
-          (person.dateOfDischarge && !discharge) || (discharge && discharge < registration) ||
-          name.some((part) => !part)) {
+      const status = personStatus(person, today);
+      if (!status) {
         invalidPeople++;
         continue;
       }
-      if (registration > today || (discharge && discharge <= today)) continue;
+      if (!status.registered) continue;
       registeredCount++;
-      const age = ageOn(birthday, today);
+      const age = ageOn(status.birthday, today);
       if (age < 18) childrenCount++;
       if (age >= 80) {
         age80Plus.push({
-          name: name.join(' '),
-          birthday,
+          name: status.name,
+          birthday: status.birthday,
           account: household.account,
           address: {
             settlement: label(household.address?.settlement),

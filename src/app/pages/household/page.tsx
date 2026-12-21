@@ -50,7 +50,13 @@ const HouseholdPage = () => {
       const response = await fetch(`/api/objects?id=${encodeURIComponent(household._id)}`, {
         method: 'DELETE',
       });
-      if (!response.ok) throw new Error('Не вдалося видалити господарство. Спробуйте ще раз.');
+      if (!response.ok) {
+        if (response.status === 409) {
+          const result = await response.json();
+          throw new Error(result.error || 'Спочатку видаліть родинні зв’язки людей цього господарства.');
+        }
+        throw new Error('Не вдалося видалити господарство. Спробуйте ще раз.');
+      }
       setHouseholds((current) => current.filter((item) => item._id !== household._id));
     } catch (deleteError) {
       setError(deleteError instanceof Error ? deleteError.message : 'Сталася помилка.');
@@ -107,6 +113,7 @@ const HouseholdPage = () => {
               Додати господарство
             </button>
             <Link href="/pages/household/statistics" className={styles.blockButton}>Статистика</Link>
+            <Link href="/pages/household/families" className={styles.blockButton}>Сім&apos;ї та родинні зв&apos;язки</Link>
           </div>
           {error && <p className={styles.error} role="alert">{error}</p>}
           {isLoading ? (

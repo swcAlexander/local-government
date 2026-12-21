@@ -4,6 +4,7 @@ import { NextRequest, NextResponse } from "next/server";
 import mongoose from "mongoose";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/app/api/auth/[...nextauth]/authOptions";
+import { inTransaction, isHouseholdLinked } from "@/libs/families";
 
 export async function GET() {
     const session = await getServerSession(authOptions);
@@ -36,9 +37,14 @@ export async function DELETE(req: NextRequest) {
         return NextResponse.json({ error: "Invalid id" }, { status: 400 });
     }
     await connectMongoDB();
-    const deleted = await Household.findOneAndDelete({ _id: id, owner: session.user.id });
-    if (!deleted) {
-        return NextResponse.json({ error: "Not found" }, { status: 404 });
-    }
-    return NextResponse.json({message: "Object deleted!"}, {status: 200})
+    const owner = session.user.id;
+    return inTransaction(async (dbSession) => {
+        const household = await Household.findOne({ _id: id, owner }).session(dbSession);
+        if (!household) return NextResponse.json({ error: "Not found" }, { status: 404 });
+        if (await isHouseholdLinked(owner, id, dbSession)) {
+            return NextResponse.json({ error: "Спочатку видаліть родинні зв’язки людей цього господарства." }, { status: 409 });
+        }
+        await Household.findOneAndDelete({ _id: id, owner }, { session: dbSession });
+        return NextResponse.json({ message: "Object deleted!" }, { status: 200 });
+    });
 }

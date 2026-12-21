@@ -1,6 +1,8 @@
 'use client';
 
 import { FormEvent, useEffect, useRef, useState } from 'react';
+import RelationshipsBoard from './RelationshipsBoard';
+import type { Household } from './household';
 import styles from './members.module.scss';
 
 export type Member = {
@@ -17,25 +19,19 @@ export type Member = {
 type Props = {
   householdId: string;
   members: Member[];
+  households: Household[];
   onChange: (members: Member[]) => void;
   onBusyChange?: (busy: boolean) => void;
 };
 
-const formatDate = (value?: string | null) =>
-  value ? new Date(value).toLocaleDateString('uk-UA') : '—';
-
 const inputDate = (value?: string | null) => value?.slice(0, 10) ?? '';
 
-const localToday = () => {
-  const now = new Date();
-  return [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0')].join('-');
-};
-
-const MembersPanel = ({ householdId, members, onChange, onBusyChange }: Props) => {
+const MembersPanel = ({ householdId, members, households, onChange, onBusyChange }: Props) => {
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingMember, setEditingMember] = useState<Member | null>(null);
   const [error, setError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isLinkSaving, setIsLinkSaving] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
 
   useEffect(() => {
@@ -131,7 +127,7 @@ const MembersPanel = ({ householdId, members, onChange, onBusyChange }: Props) =
         <button
           type="button"
           className={styles.toggle}
-          disabled={isSubmitting}
+          disabled={isSubmitting || isLinkSaving}
           onClick={() => {
             setEditingMember(null);
             setError('');
@@ -142,62 +138,12 @@ const MembersPanel = ({ householdId, members, onChange, onBusyChange }: Props) =
         </button>
       </div>}
 
-      {!isFormOpen && (members.length === 0 ? (
-        <p className={styles.empty}>У господарстві поки немає записаних людей.</p>
-      ) : (
-        <ul className={styles.list}>
-          {members.map((member, index) => (
-            <li key={member._id ?? index} className={styles.card}>
-              <div className={styles.name}>
-                {member.surname} {member.name} {member.fatherName}
-                {member.isOwner && <span className={styles.badge}>Власник</span>}
-                {!member.dateOfRegistration && <span className={styles.dischargeBadge}>Не зареєстровано</span>}
-                {member.dateOfDischarge && (
-                  <span className={styles.dischargeBadge}>
-                    {inputDate(member.dateOfDischarge) <= localToday()
-                      ? 'Знято з реєстрації'
-                      : 'Заплановано зняття'}
-                  </span>
-                )}
-              </div>
-              <dl className={styles.dates}>
-                <div>
-                  <dt>Дата народження</dt>
-                  <dd>{formatDate(member.birthday)}</dd>
-                </div>
-                <div>
-                  <dt>Реєстрація</dt>
-                  <dd>{formatDate(member.dateOfRegistration)}</dd>
-                </div>
-                <div>
-                  <dt>Зняття з реєстрації</dt>
-                  <dd>{formatDate(member.dateOfDischarge)}</dd>
-                </div>
-              </dl>
-              <div className={styles.actions}>
-                <button
-                  type="button"
-                  disabled={isSubmitting || !member._id}
-                  onClick={() => {
-                    setEditingMember(member);
-                    setError('');
-                    setIsFormOpen(true);
-                  }}
-                >
-                  Редагувати
-                </button>
-                <button
-                  type="button"
-                  disabled={isSubmitting || !member._id}
-                  onClick={() => handleDelete(member)}
-                >
-                  Видалити
-                </button>
-              </div>
-            </li>
-          ))}
-        </ul>
-      ))}
+      {!isFormOpen && (
+        <RelationshipsBoard householdId={householdId} members={members} households={households}
+          disabled={isSubmitting} onBusyChange={(busy) => { setIsLinkSaving(busy); onBusyChange?.(busy); }}
+          onEdit={(member) => { setEditingMember(member); setError(''); setIsFormOpen(true); }}
+          onDelete={handleDelete} />
+      )}
 
       {error && <p className={styles.error} role="alert">{error}</p>}
 

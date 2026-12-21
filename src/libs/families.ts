@@ -5,6 +5,22 @@ import Household from '@/libs/models/object';
 export type PersonRef = { householdId: string; memberId: string };
 export type FamilyChild = PersonRef & { parentIds: string[] };
 export type FamilyInput = { parents: PersonRef[]; children: FamilyChild[] };
+export type SavedFamily = FamilyInput & { _id: string; revision?: number };
+
+type StoredRef = { householdId: mongoose.Types.ObjectId; memberId: mongoose.Types.ObjectId };
+export function familyInputFromRecord(record: {
+  parents: StoredRef[];
+  children: (StoredRef & { parentIds: mongoose.Types.ObjectId[] })[];
+}): FamilyInput {
+  return {
+    parents: record.parents.map((item) => ({
+      householdId: String(item.householdId), memberId: String(item.memberId),
+    })),
+    children: record.children.map((item) => ({
+      householdId: String(item.householdId), memberId: String(item.memberId), parentIds: item.parentIds.map(String),
+    })),
+  };
+}
 
 const validId = (value: unknown): value is string =>
   typeof value === 'string' && /^[a-f\d]{24}$/i.test(value);

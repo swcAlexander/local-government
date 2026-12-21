@@ -1,10 +1,10 @@
 'use client';
 
-import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useSession } from 'next-auth/react';
 import type { StatisticsResult } from '@/libs/householdStatistics';
 import type { FamilyStatistics, FamilySummary } from '@/libs/familyStatistics';
+import BackLink from '../BackLink';
 import styles from './page.module.scss';
 
 const landFields = [
@@ -92,7 +92,7 @@ const HouseholdStatistics = () => {
 
   return (
     <main className={styles.main}>
-      <Link href="/pages/household" className={styles.back}>← До погосподарської книги</Link>
+      <BackLink />
       <h1>Статистика господарств</h1>
       <p className={styles.intro}>Підрахунок за господарствами вашого облікового запису.</p>
 

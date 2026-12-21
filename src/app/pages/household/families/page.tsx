@@ -1,9 +1,9 @@
 'use client';
 
-import Link from 'next/link';
 import { FormEvent, useEffect, useMemo, useState } from 'react';
 import { useSession } from 'next-auth/react';
 import type { FamilyChild, FamilyInput, PersonRef } from '@/libs/families';
+import BackLink from '../BackLink';
 import Modal from '../Modal';
 import type { Household } from '../household';
 import styles from './page.module.scss';
@@ -197,7 +197,7 @@ export default function FamiliesPage() {
 
   return (
     <main className={styles.main}>
-      <Link className={styles.back} href="/pages/household">← До погосподарської книги</Link>
+      <BackLink />
       <h1>Сім&apos;ї та родинні зв&apos;язки</h1>
       <p>Додавайте людей до господарств, а потім встановлюйте батьківські зв&apos;язки між ними.</p>
       {status === 'loading' && <p>Завантаження...</p>}

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
 import { useSession } from 'next-auth/react';
 import HouseholdForm from './HouseholdForm';
 import MembersPanel, { Member } from './MembersPanel';
@@ -100,10 +101,13 @@ const HouseholdPage = () => {
       )}
       {status === 'authenticated' && (
         <>
-          <button type="button" className={styles.blockButton} aria-haspopup="dialog" disabled={isLoading || Boolean(loadError)}
-            onClick={() => setModal({ type: 'new' })}>
-            Додати господарство
-          </button>
+          <div className={styles.actions}>
+            <button type="button" className={styles.blockButton} aria-haspopup="dialog" disabled={isLoading || Boolean(loadError)}
+              onClick={() => setModal({ type: 'new' })}>
+              Додати господарство
+            </button>
+            <Link href="/pages/household/statistics" className={styles.blockButton}>Статистика</Link>
+          </div>
           {error && <p className={styles.error} role="alert">{error}</p>}
           {isLoading ? (
             <p>Завантаження господарств...</p>

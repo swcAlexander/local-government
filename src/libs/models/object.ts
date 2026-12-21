@@ -46,6 +46,13 @@ const groundSchema = new Schema({
     },
     
 })
+
+const addressSchema = new Schema({
+    settlement: { type: String, trim: true },
+    street: { type: String, trim: true },
+    houseNumber: { type: String, trim: true },
+}, { _id: false });
+
 const objectSchema = new Schema({
     owner: {
         type: Schema.Types.ObjectId,
@@ -75,6 +82,7 @@ const objectSchema = new Schema({
         type: Boolean,
         default: false,
     },
+    address: addressSchema,
     ownership: membersSchema,
     householdMembers: {type: [membersSchema]},
     ground: {type: groundSchema, required: true, }

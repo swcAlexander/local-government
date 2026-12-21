@@ -3,6 +3,7 @@
 import { FormEvent, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
+import AddressFields, { addressFromForm } from '../AddressFields';
 import styles from './styles.module.scss';
 
 const AddHouseBlock = () => {
@@ -24,6 +25,7 @@ const AddHouseBlock = () => {
       livinSpace: Number(form.get('livinSpace')) || undefined,
       numberOfRooms: Number(form.get('numberOfRooms')) || undefined,
       empty: form.get('empty') === 'on',
+      address: addressFromForm(form),
       ground: {
         residentialBuildingMaintenance: Number(form.get('residentialBuildingMaintenance')) || 0,
         personalFarm: Number(form.get('personalFarm')) || 0,
@@ -75,6 +77,9 @@ const AddHouseBlock = () => {
           <input name="empty" type="checkbox" />
           Об&apos;єкт пустує
         </label>
+
+        <h2>Адреса</h2>
+        <AddressFields />
 
         <h2>Земля</h2>
         <input name="residentialBuildingMaintenance" type="number" min="0" step="0.0001" placeholder="ОЖБ" />

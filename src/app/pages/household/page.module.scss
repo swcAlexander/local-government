@@ -20,6 +20,7 @@
 }
 
 .tableWrap {
+  container-type: inline-size;
   width: 100%;
   margin-top: 20px;
   overflow-x: auto;
@@ -28,7 +29,7 @@
 
 .table {
   width: 100%;
-  min-width: 620px;
+  min-width: 880px;
   border-collapse: collapse;
 
   th,
@@ -44,6 +45,7 @@
 }
 
 .membersButton {
+  min-height: 40px;
   padding: 6px 14px;
   border: 1px solid var(--accent-color);
   border-radius: 999px;
@@ -52,9 +54,76 @@
   white-space: nowrap;
   cursor: pointer;
 
-  &:hover {
+  &:hover:not(:disabled) {
     background: var(--secondary-bg-color);
   }
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: default;
+  }
+}
+
+.addressSummary {
+  display: grid;
+  min-width: 160px;
+  justify-items: start;
+  gap: 8px;
+}
+
+.addressEditor {
+  position: sticky;
+  left: 0;
+  width: min(100%, calc(100vw - 34px));
+  width: min(100%, 100cqw);
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  background: var(--bg-color);
+}
+
+form .addressFields {
+  display: grid;
+  gap: 12px;
+
+  label {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+    font-size: 0.875rem;
+  }
+
+  input {
+    width: 100%;
+    min-height: 44px;
+    padding: 10px 12px;
+    border: 1px solid var(--accent-border-color);
+    border-radius: 4px;
+    background: var(--bg-color);
+    color: var(--text-color);
+  }
+}
+
+.saveButton {
+  min-height: 44px;
+  justify-self: start;
+  padding: 10px 16px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--accent-border-color);
+  color: #fff;
+  cursor: pointer;
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: default;
+  }
+}
+
+.error {
+  margin-top: 12px;
+  color: #b42318;
 }
 
 .membersCell {
@@ -84,5 +153,9 @@
 
   .blockButton {
     width: fit-content;
+  }
+
+  form .addressFields {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }

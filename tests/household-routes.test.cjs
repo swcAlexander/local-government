@@ -42,6 +42,7 @@ const dependencies = {
   '@/libs/models/object': { __esModule: true, default: Household },
 };
 const objectRoutes = load('src/app/api/objects/[id]/route.ts', dependencies);
+const objectCollectionRoutes = load('src/app/api/objects/route.ts', dependencies);
 const memberRoutes = load('src/app/api/objects/[id]/members/[memberId]/route.ts', dependencies);
 
 function reset() {
@@ -67,6 +68,10 @@ function reset() {
   };
   Household.findOneAndUpdate = async (filter, update) => {
     calls.push({ filter, update });
+    return filter._id === householdId && filter.owner === ownerId ? household : null;
+  };
+  Household.findOneAndDelete = async (filter) => {
+    calls.push(filter);
     return filter._id === householdId && filter.owner === ownerId ? household : null;
   };
 }
@@ -105,6 +110,60 @@ test('оновлення господарства не дозволяє підм
   assert.equal((await objectRoutes.PUT(request({ $set: { owner: otherId } }), context)).status, 400);
   assert.equal((await objectRoutes.GET(null, { params: { id: 'bad' } })).status, 400);
   assert.equal(calls.length, 0);
+});
+
+test('адреса зберігається у моделі та може оновлюватись для власного господарства', async () => {
+  reset();
+  assert.equal(household.validateSync(), undefined);
+  assert.equal(household.address, undefined);
+  const address = { settlement: ' Луцьк ', street: ' Волі ', houseNumber: ' 12-А ' };
+  household.set('address', address);
+  assert.deepEqual(household.toObject().address, {
+    settlement: 'Луцьк', street: 'Волі', houseNumber: '12-А',
+  });
+  const context = { params: { id: householdId } };
+  assert.equal((await objectRoutes.PUT(request({ address }), context)).status, 200);
+  assert.deepEqual(calls.at(-1), {
+    filter: { _id: householdId, owner: ownerId },
+    update: { $set: { address } },
+  });
+  userId = otherId;
+  assert.equal((await objectRoutes.PUT(request({ address }), context)).status, 404);
+});
+
+test('нове господарство передає адресу в модель та прив’язується до поточного користувача', async () => {
+  reset();
+  Household.create = async (data) => {
+    calls.push(data);
+    return new Household(data);
+  };
+  const address = { settlement: 'Луцьк', street: 'Волі', houseNumber: '12-А' };
+  const response = await objectCollectionRoutes.POST(new Request('http://localhost/api/objects', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ owner: otherId, account: '2', year: 2000, totalArea: 40, ground: {}, address }),
+  }));
+  assert.equal(response.status, 201);
+  assert.equal(calls[0].owner, ownerId);
+  const created = new Household(calls[0]);
+  assert.equal(created.validateSync(), undefined);
+  assert.deepEqual(created.toObject().address, address);
+});
+
+test('видалення господарства перевіряє авторизацію, ідентифікатор та власника', async () => {
+  reset();
+  const deleteRequest = (id) => ({ nextUrl: new URL(`http://localhost/api/objects?id=${id}`) });
+  userId = null;
+  assert.equal((await objectCollectionRoutes.DELETE(deleteRequest(householdId))).status, 401);
+  userId = ownerId;
+  assert.equal((await objectCollectionRoutes.DELETE(deleteRequest('invalid'))).status, 400);
+  assert.equal(calls.length, 0);
+  userId = otherId;
+  assert.equal((await objectCollectionRoutes.DELETE(deleteRequest(householdId))).status, 404);
+  userId = ownerId;
+  assert.equal((await objectCollectionRoutes.DELETE(deleteRequest(new mongoose.Types.ObjectId().toString()))).status, 404);
+  assert.equal((await objectCollectionRoutes.DELETE(deleteRequest(householdId))).status, 200);
+  assert.deepEqual(calls.at(-1), { _id: householdId, owner: ownerId });
 });
 
 test('редагування оновлює мешканця, очищає дату та переносить позначку власника', async () => {

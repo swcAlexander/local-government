@@ -68,6 +68,11 @@
 
 .board {
   position: relative;
+  padding-inline: 20px;
+
+  .list {
+    column-gap: 40px;
+  }
 }
 
 .lines {
@@ -81,7 +86,6 @@
   path {
     fill: none;
     stroke: var(--accent-color);
-    stroke-width: 3;
     stroke-linecap: round;
   }
 }

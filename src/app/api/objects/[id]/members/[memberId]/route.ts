@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import { authOptions } from "@/app/api/auth/[...nextauth]/authOptions";
 import connectMongoDB from "@/libs/mongodb";
 import Household from "@/libs/models/object";
+import { inTransaction, isMemberLinked } from "@/libs/families";
 
 type Context = { params: { id: string; memberId: string } };
 
@@ -34,8 +35,9 @@ export async function PUT(req: Request, { params }: Context) {
         typeof data.name !== "string" || !data.name.trim() ||
         typeof data.fatherName !== "string" || !data.fatherName.trim() ||
         typeof data.birthday !== "string" || !data.birthday ||
-        typeof data.dateOfRegistration !== "string" || !data.dateOfRegistration ||
+        (data.dateOfRegistration != null && typeof data.dateOfRegistration !== "string") ||
         (data.dateOfDischarge != null && typeof data.dateOfDischarge !== "string") ||
+        (data.dateOfDischarge && !data.dateOfRegistration) ||
         typeof data.isOwner !== "boolean"
     ) {
         return NextResponse.json({ error: "Invalid data" }, { status: 400 });
@@ -57,7 +59,7 @@ export async function PUT(req: Request, { params }: Context) {
         name: data.name.trim(),
         fatherName: data.fatherName.trim(),
         birthday: data.birthday,
-        dateOfRegistration: data.dateOfRegistration,
+        dateOfRegistration: data.dateOfRegistration || null,
         dateOfDischarge: data.dateOfDischarge || undefined,
         isOwner: data.isOwner,
     });
@@ -83,12 +85,16 @@ export async function DELETE(_req: Request, { params }: Context) {
     }
 
     await connectMongoDB();
-    const household = await Household.findOne({ _id: params.id, owner: session.user.id });
-    const member = household?.householdMembers.id(params.memberId);
-    if (!member) {
-        return NextResponse.json({ error: "Not found" }, { status: 404 });
-    }
-    member.deleteOne();
-    await household.save();
-    return NextResponse.json({ data: household }, { status: 200 });
+    const owner = session.user.id;
+    return inTransaction(async (dbSession) => {
+        const household = await Household.findOne({ _id: params.id, owner }).session(dbSession);
+        const member = household?.householdMembers.id(params.memberId);
+        if (!member) return NextResponse.json({ error: "Not found" }, { status: 404 });
+        if (await isMemberLinked(owner, params.id, params.memberId, dbSession)) {
+            return NextResponse.json({ error: "Спочатку видаліть родинні зв’язки цієї людини." }, { status: 409 });
+        }
+        member.deleteOne();
+        await household.save({ session: dbSession });
+        return NextResponse.json({ data: household }, { status: 200 });
+    });
 }

@@ -9,8 +9,8 @@ export type Member = {
   name: string;
   fatherName: string;
   birthday: string;
-  dateOfRegistration: string;
-  dateOfDischarge?: string;
+  dateOfRegistration?: string | null;
+  dateOfDischarge?: string | null;
   isOwner?: boolean;
 };
 
@@ -21,10 +21,10 @@ type Props = {
   onBusyChange?: (busy: boolean) => void;
 };
 
-const formatDate = (value?: string) =>
+const formatDate = (value?: string | null) =>
   value ? new Date(value).toLocaleDateString('uk-UA') : '—';
 
-const inputDate = (value?: string) => value?.slice(0, 10) ?? '';
+const inputDate = (value?: string | null) => value?.slice(0, 10) ?? '';
 
 const localToday = () => {
   const now = new Date();
@@ -49,7 +49,13 @@ const MembersPanel = ({ householdId, members, onChange, onBusyChange }: Props) =
   };
 
   const updateFromResponse = async (response: Response) => {
-    if (!response.ok) throw new Error('Не вдалося зберегти зміни. Спробуйте ще раз.');
+    if (!response.ok) {
+      if (response.status === 409) {
+        const result = await response.json();
+        throw new Error(result.error || 'Спочатку видаліть родинні зв’язки цієї людини.');
+      }
+      throw new Error('Не вдалося зберегти зміни. Перевірте дати та спробуйте ще раз.');
+    }
     const result = await response.json();
     if (!Array.isArray(result.data?.householdMembers)) {
       throw new Error('Сервер повернув некоректну відповідь. Оновіть сторінку.');
@@ -145,6 +151,7 @@ const MembersPanel = ({ householdId, members, onChange, onBusyChange }: Props) =
               <div className={styles.name}>
                 {member.surname} {member.name} {member.fatherName}
                 {member.isOwner && <span className={styles.badge}>Власник</span>}
+                {!member.dateOfRegistration && <span className={styles.dischargeBadge}>Не зареєстровано</span>}
                 {member.dateOfDischarge && (
                   <span className={styles.dischargeBadge}>
                     {inputDate(member.dateOfDischarge) <= localToday()
@@ -215,8 +222,9 @@ const MembersPanel = ({ householdId, members, onChange, onBusyChange }: Props) =
           </label>
           <label>
             Дата реєстрації
-            <input name="dateOfRegistration" type="date" defaultValue={inputDate(editingMember?.dateOfRegistration)} required />
+            <input name="dateOfRegistration" type="date" defaultValue={inputDate(editingMember?.dateOfRegistration)} />
           </label>
+          <p>Якщо людина ніколи тут не була зареєстрована, залиште дату реєстрації порожньою.</p>
           <label>
             Дата зняття з реєстрації
             <input name="dateOfDischarge" type="date" defaultValue={inputDate(editingMember?.dateOfDischarge)} />

@@ -3,6 +3,8 @@ import { NextResponse } from 'next/server';
 import { authOptions } from '@/app/api/auth/[...nextauth]/authOptions';
 import connectMongoDB from '@/libs/mongodb';
 import Household from '@/libs/models/object';
+import Family from '@/libs/models/family';
+import { calculateFamilyStatistics, FamilyRecord } from '@/libs/familyStatistics';
 import { calculateStatistics, kyivToday, StatisticsDataError, StatisticsHousehold } from '@/libs/householdStatistics';
 
 export const dynamic = 'force-dynamic';
@@ -20,11 +22,16 @@ export async function GET(req: Request) {
     street: url.searchParams.get('street') ?? '',
   };
   await connectMongoDB();
-  const households = await Household.find({ owner: session.user.id })
-    .select('account address ground householdMembers')
-    .lean<StatisticsHousehold[]>();
+  const [households, families] = await Promise.all([
+    Household.find({ owner: session.user.id })
+      .select('account address ground householdMembers').lean<StatisticsHousehold[]>(),
+    Family.find({ owner: session.user.id }).lean<FamilyRecord[]>(),
+  ]);
   try {
-    const data = calculateStatistics(households, filters, today);
+    const data = {
+      ...calculateStatistics(households, filters, today),
+      families: calculateFamilyStatistics(households, families, filters, today),
+    };
     return NextResponse.json({ data }, { status: 200, headers: { 'Cache-Control': 'private, no-store' } });
   } catch (error) {
     if (error instanceof StatisticsDataError) {

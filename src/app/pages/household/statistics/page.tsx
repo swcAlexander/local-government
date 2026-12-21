@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useSession } from 'next-auth/react';
 import type { StatisticsResult } from '@/libs/householdStatistics';
+import type { FamilyStatistics, FamilySummary } from '@/libs/familyStatistics';
 import styles from './page.module.scss';
 
 const landFields = [
@@ -19,13 +20,32 @@ const landFields = [
 
 const hectares = new Intl.NumberFormat('uk-UA', { minimumFractionDigits: 4, maximumFractionDigits: 4 });
 const displayDate = (date: string) => date.split('-').reverse().join('.');
+type PageData = StatisticsResult & { families: FamilyStatistics };
+
+const FamilyList = ({ families }: { families: FamilySummary[] }) => families.length === 0
+  ? <p>За вибраними умовами записів немає.</p>
+  : <ul className={styles.familyList}>
+      {families.map((family) => (
+        <li className={styles.family} key={family.id}>
+          {family.parents.map((parent, index) => (
+            <p key={index}><strong>{parent.name}</strong> — господарство № {parent.account}, {parent.address};
+              {' '}{parent.registered ? 'зареєстровано' : 'не зареєстровано'}; неповнолітніх дітей у цій сім&apos;ї: {parent.childrenCount}.
+            </p>
+          ))}
+          {family.children.length > 0 && (
+            <p>Діти до 18 років: {family.children.map((child) =>
+              `${child.name} (${displayDate(child.birthday)}, № ${child.account})`).join('; ')}.</p>
+          )}
+        </li>
+      ))}
+    </ul>;
 
 const HouseholdStatistics = () => {
   const { status } = useSession();
   const [settlement, setSettlement] = useState('');
   const [street, setStreet] = useState('');
   const [revision, setRevision] = useState(0);
-  const [data, setData] = useState<StatisticsResult | null>(null);
+  const [data, setData] = useState<PageData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -52,7 +72,9 @@ const HouseholdStatistics = () => {
         }
         const result = await response.json();
         if (!result.data || !Array.isArray(result.data.age80Plus) ||
-            !Array.isArray(result.data.settlements) || !Array.isArray(result.data.streets)) {
+            !Array.isArray(result.data.settlements) || !Array.isArray(result.data.streets) ||
+            !Array.isArray(result.data.families?.largeFamilies) ||
+            !Array.isArray(result.data.families?.oneRegisteredParent)) {
           throw new Error('Сервер повернув некоректну відповідь.');
         }
         setData(result.data);
@@ -110,7 +132,7 @@ const HouseholdStatistics = () => {
           {!loading && !error && data && (
             <>
               <p className={styles.asOf}>Станом на {displayDate(data.asOf)} за київським часом.</p>
-              {(data.missingSettlementCount > 0 || data.missingStreetCount > 0 || data.missingLandValues > 0 || data.invalidPeople > 0) && (
+              {(data.missingSettlementCount > 0 || data.missingStreetCount > 0 || data.missingLandValues > 0 || data.invalidPeople > 0 || data.families.invalidFamilies > 0) && (
                 <div className={styles.notice} role="status">
                   <strong>Дані потребують перевірки:</strong>
                   <ul>
@@ -118,6 +140,7 @@ const HouseholdStatistics = () => {
                     {data.missingStreetCount > 0 && <li>Без вулиці {settlement ? 'у вибраному населеному пункті' : 'серед усіх господарств'}: {data.missingStreetCount}.</li>}
                     {data.missingLandValues > 0 && <li>Не вказано значень площі землі: {data.missingLandValues}.</li>}
                     {data.invalidPeople > 0 && <li>Записів про людей із некоректними даними: {data.invalidPeople}; їх не враховано.</li>}
+                    {data.families.invalidFamilies > 0 && <li>Записів сімей із відсутніми або некоректними даними серед усіх сімей: {data.families.invalidFamilies}; їх не враховано.</li>}
                   </ul>
                 </div>
               )}
@@ -128,8 +151,21 @@ const HouseholdStatistics = () => {
                   <div className={styles.card}><span>Зареєстрованих людей</span><strong>{data.registeredCount}</strong></div>
                   <div className={styles.card}><span>Дітей до 18 років</span><strong>{data.childrenCount}</strong></div>
                   <div className={styles.card}><span>Людей 80+</span><strong>{data.age80Plus.length}</strong></div>
+                  <div className={styles.card}><span>Багатодітних сімей</span><strong>{data.families.largeFamilies.length}</strong></div>
                 </div>
                 <p className={styles.note}>У вікових показниках враховано лише зареєстрованих людей. Кожен запис мешканця рахується окремо; дублікати автоматично не об&apos;єднуються.</p>
+              </section>
+
+              <section className={styles.section}>
+                <h2>Багатодітні сім&apos;ї</h2>
+                <p className={styles.note}>У цій сім&apos;ї хоча б один із батьків пов&apos;язаний із трьома неповнолітніми дітьми; щонайменше один із записаних батьків зареєстрований за вибраною адресою. Реєстрація дітей не впливає на підрахунок.</p>
+                <FamilyList families={data.families.largeFamilies} />
+              </section>
+
+              <section className={styles.section}>
+                <h2>Сім&apos;ї, у яких у населеному пункті зареєстрований лише один із записаних батьків</h2>
+                <p className={styles.note}>За наявними записами; відсутність другого з батьків у списку не означає, що сім&apos;я неповна. Якщо населений пункт не вибрано, враховуються всі господарства облікового запису.</p>
+                <FamilyList families={data.families.oneRegisteredParent} />
               </section>
 
               <section className={styles.section}>

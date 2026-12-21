@@ -44,7 +44,7 @@ export async function PUT(req: Request, { params }: Context) {
     }
     const allowedFields = new Set([
         "account", "year", "totalArea", "livinSpace", "numberOfRooms",
-        "empty", "ownership", "householdMembers", "ground", "address",
+        "empty", "ownership", "ground", "address",
     ]);
     if (!data || typeof data !== "object" || Array.isArray(data) ||
         globalThis.Object.keys(data).some((key) => !allowedFields.has(key))) {

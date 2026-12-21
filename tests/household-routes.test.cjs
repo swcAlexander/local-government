@@ -26,6 +26,19 @@ function load(file, dependencies) {
 
 const hooks = load('src/libs/models/hooks.ts', {});
 const Household = load('src/libs/models/object.ts', { './hooks': hooks }).default;
+const Family = load('src/libs/models/family.ts', {}).default;
+const realFamilyHelpers = load('src/libs/families.ts', {
+  '@/libs/models/family': { __esModule: true, default: Family },
+  '@/libs/models/object': { __esModule: true, default: Household },
+});
+let linkedMember = false;
+let linkedHousehold = false;
+const familyHelpers = {
+  ...realFamilyHelpers,
+  inTransaction: async (work) => work({}),
+  isMemberLinked: async () => linkedMember,
+  isHouseholdLinked: async () => linkedHousehold,
+};
 const householdId = new mongoose.Types.ObjectId().toString();
 const ownerId = new mongoose.Types.ObjectId().toString();
 const otherId = new mongoose.Types.ObjectId().toString();
@@ -41,15 +54,22 @@ const dependencies = {
   '@/app/api/auth/[...nextauth]/authOptions': { authOptions: {} },
   '@/libs/mongodb': { __esModule: true, default: async () => {} },
   '@/libs/models/object': { __esModule: true, default: Household },
+  '@/libs/models/family': { __esModule: true, default: Family },
+  '@/libs/families': familyHelpers,
 };
 const objectRoutes = load('src/app/api/objects/[id]/route.ts', dependencies);
 const objectCollectionRoutes = load('src/app/api/objects/route.ts', dependencies);
 const memberRoutes = load('src/app/api/objects/[id]/members/[memberId]/route.ts', dependencies);
+const memberCollectionRoutes = load('src/app/api/objects/[id]/members/route.ts', dependencies);
+const familyRoutes = load('src/app/api/families/route.ts', dependencies);
+const familyItemRoutes = load('src/app/api/families/[id]/route.ts', dependencies);
 const { compareHouseholds } = load('src/app/pages/household/household.ts', {});
 const statistics = load('src/libs/householdStatistics.ts', {});
+const familyStatistics = load('src/libs/familyStatistics.ts', { '@/libs/householdStatistics': statistics });
 const statisticsRoute = load('src/app/api/objects/statistics/route.ts', {
   ...dependencies,
   '@/libs/householdStatistics': statistics,
+  '@/libs/familyStatistics': familyStatistics,
 });
 
 function reset() {
@@ -57,6 +77,9 @@ function reset() {
   calls = [];
   saves = 0;
   updateOptions = undefined;
+  linkedMember = false;
+  linkedHousehold = false;
+  Family.find = () => ({ lean: async () => [] });
   household = new Household({
     _id: householdId,
     owner: ownerId,
@@ -70,9 +93,12 @@ function reset() {
     ],
   });
   household.save = async () => { saves++; return household; };
-  Household.findOne = async (filter) => {
+  Household.findOne = (filter) => {
     calls.push(filter);
-    return filter._id === householdId && filter.owner === ownerId ? household : null;
+    const result = filter._id === householdId && filter.owner === ownerId ? household : null;
+    const query = Promise.resolve(result);
+    query.session = async () => result;
+    return query;
   };
   Household.findOneAndUpdate = async (filter, update, options) => {
     updateOptions = options;
@@ -163,6 +189,249 @@ test('статистика використовує київську дату і
     () => statistics.calculateStatistics([{ account: '1', ground: { personalFarm: -1 } }], { settlement: '', street: '' }, '2026-10-15'),
     statistics.StatisticsDataError,
   );
+});
+
+test('людина без реєстрації може бути записана, але не входить до статистики зареєстрованих', async () => {
+  reset();
+  const member = {
+    surname: 'Дитина', name: 'Ірина', fatherName: 'Іванівна',
+    birthday: '2010-01-01', dateOfRegistration: '', dateOfDischarge: '', isOwner: false,
+  };
+  const created = await memberCollectionRoutes.POST(request(member), { params: { id: householdId } });
+  assert.equal(created.status, 201);
+  const memberId = household.householdMembers.at(-1)._id.toString();
+  assert.equal(household.validateSync(), undefined);
+  const report = statistics.calculateStatistics([household.toObject()], { settlement: '', street: '' }, '2026-10-15');
+  assert.equal(report.invalidPeople, 0);
+  assert.equal(report.childrenCount, 0);
+  const edited = await memberRoutes.PUT(request({ ...member, dateOfRegistration: null }), { params: { id: householdId, memberId } });
+  assert.equal(edited.status, 200);
+  assert.equal(household.householdMembers.at(-1).dateOfRegistration, null);
+  assert.equal((await memberRoutes.PUT(request({ ...member, dateOfDischarge: '2020-01-01' }), { params: { id: householdId, memberId } })).status, 400);
+});
+
+test('перевірка зв’язків відхиляє дублікати, підміну батьків і дитину без батьків', () => {
+  const id = () => new mongoose.Types.ObjectId().toString();
+  const household = id();
+  const p1 = { householdId: household, memberId: id() };
+  const p2 = { householdId: id(), memberId: id() };
+  const child = { householdId: id(), memberId: id(), parentIds: [p1.memberId] };
+  assert.deepEqual(realFamilyHelpers.parseFamily({ parents: [p1, p2], children: [child] }), { parents: [p1, p2], children: [child] });
+  assert.equal(realFamilyHelpers.parseFamily({ parents: [p1, p1], children: [] }), null);
+  assert.equal(realFamilyHelpers.parseFamily({ parents: [p1], children: [{ ...child, parentIds: [] }] }), null);
+  assert.equal(realFamilyHelpers.parseFamily({ parents: [p1], children: [{ ...child, parentIds: [p2.memberId] }] }), null);
+  assert.equal(realFamilyHelpers.parseFamily({ parents: [p1], children: [child, child] }), null);
+  assert.equal(realFamilyHelpers.parseFamily({ parents: [p1], children: [{ ...child, memberId: p1.memberId }] }), null);
+  assert.equal(realFamilyHelpers.familyKey([p1, p2]), realFamilyHelpers.familyKey([p2, p1]));
+});
+
+test('багатодітність визначається за дітьми кожного з батьків у сім’ї незалежно від реєстрації дітей', () => {
+  const person = (id, birthday, registration, discharge) => ({
+    _id: id, surname: id, name: 'Ім’я', fatherName: 'По батькові',
+    birthday, dateOfRegistration: registration, dateOfDischarge: discharge,
+  });
+  const households = [{
+    _id: 'h1', account: '1', address: { settlement: 'Луцьк', street: 'Волі' },
+    householdMembers: [
+      person('p1', '1980-01-01', '2000-01-01'),
+      person('c1', '2010-01-01', null),
+      person('c2', '2011-01-01', '2011-01-01', '2020-01-01'),
+    ],
+  }, {
+    _id: 'h2', account: '2', address: { settlement: 'Львів', street: 'Інша' },
+    householdMembers: [
+      person('p2', '1980-01-01', '2000-01-01', '2026-10-15'),
+      person('c3', '2008-10-16', null),
+      person('c4', '2008-10-15', null),
+    ],
+  }];
+  const parent1 = { householdId: 'h1', memberId: 'p1' };
+  const parent2 = { householdId: 'h2', memberId: 'p2' };
+  const family = {
+    _id: 'f1', parents: [parent1, parent2],
+    children: [
+      { householdId: 'h1', memberId: 'c1', parentIds: ['p1'] },
+      { householdId: 'h1', memberId: 'c2', parentIds: ['p1'] },
+      { householdId: 'h2', memberId: 'c3', parentIds: ['p2'] },
+      { householdId: 'h2', memberId: 'c4', parentIds: ['p1', 'p2'] },
+    ],
+  };
+  const calculate = (filter) => familyStatistics.calculateFamilyStatistics(households, [family], filter, '2026-10-15');
+  const lutsk = { settlement: 'ЛУЦЬК', street: 'Волі' };
+  assert.equal(calculate(lutsk).largeFamilies.length, 0);
+  family.children[2].parentIds.push('p1');
+  const report = calculate(lutsk);
+  assert.equal(report.largeFamilies.length, 1);
+  assert.equal(report.largeFamilies[0].parents[0].childrenCount, 3);
+  assert.equal(report.largeFamilies[0].parents[1].childrenCount, 1);
+  assert.equal(report.largeFamilies[0].children.length, 3);
+  assert.equal(report.oneRegisteredParent.length, 1);
+  assert.equal(calculate({ settlement: 'Львів', street: '' }).largeFamilies.length, 0);
+  assert.equal(calculate({ settlement: 'Луцьк', street: 'Інша' }).largeFamilies.length, 0);
+  households[0].householdMembers[0].dateOfDischarge = '2026-10-15';
+  assert.equal(calculate(lutsk).largeFamilies.length, 0);
+  households[1].householdMembers[0].dateOfDischarge = null;
+  const lviv = calculate({ settlement: 'Львів', street: '' });
+  assert.equal(lviv.largeFamilies.length, 1);
+  assert.equal(lviv.largeFamilies[0].parents[0].registered, false);
+  assert.equal(lviv.largeFamilies[0].parents[0].childrenCount, 3);
+  assert.equal(lviv.largeFamilies[0].parents[1].registered, true);
+});
+
+test('діти одного з батьків не сумуються між різними сім’ями', () => {
+  const makePerson = (id, birthday, registration) => ({
+    _id: id, surname: id, name: 'Ім’я', fatherName: 'По батькові', birthday, dateOfRegistration: registration,
+  });
+  const household = { _id: 'h', account: '1', householdMembers: [
+    makePerson('p', '1980-01-01', '2000-01-01'),
+    makePerson('q', '1980-01-01', '2000-01-01'),
+    ...['a', 'b', 'c', 'd'].map((id) => makePerson(id, '2010-01-01', null)),
+  ] };
+  const parent = { householdId: 'h', memberId: 'p' };
+  const children = (ids) => ids.map((memberId) => ({ householdId: 'h', memberId, parentIds: ['p'] }));
+  const families = [
+    { _id: 'f1', parents: [parent], children: children(['a', 'b']) },
+    { _id: 'f2', parents: [parent, { householdId: 'h', memberId: 'q' }], children: children(['c', 'd']) },
+  ];
+  assert.equal(familyStatistics.calculateFamilyStatistics([household], families, { settlement: '', street: '' }, '2026-10-15').largeFamilies.length, 0);
+});
+
+test('сім’я з одним записаним з батьків враховується, а відсутні пов’язані записи показують помилку даних', () => {
+  const parent = { _id: 'p', surname: 'Батько', name: 'Іван', fatherName: 'Іванович', birthday: '1980-01-01', dateOfRegistration: '2000-01-01' };
+  const household = { _id: 'h', account: '1', address: { settlement: 'Луцьк' }, householdMembers: [parent] };
+  const one = { _id: '1', parents: [{ householdId: 'h', memberId: 'p' }], children: [] };
+  const missing = { _id: '2', parents: [{ householdId: 'h', memberId: 'absent' }], children: [] };
+  const result = familyStatistics.calculateFamilyStatistics([household], [one, missing], { settlement: 'Луцьк', street: '' }, '2026-10-15');
+  assert.equal(result.oneRegisteredParent.length, 1);
+  assert.equal(result.invalidFamilies, 1);
+});
+
+test('пов’язані люди та господарства не видаляються, заміна людей через господарство заборонена', async () => {
+  reset();
+  linkedMember = true;
+  const memberId = household.householdMembers[0]._id.toString();
+  const memberResult = await memberRoutes.DELETE(null, { params: { id: householdId, memberId } });
+  assert.equal(memberResult.status, 409);
+  assert.equal(saves, 0);
+  linkedHousehold = true;
+  const householdResult = await objectCollectionRoutes.DELETE({ nextUrl: new URL(`http://localhost/api/objects?id=${householdId}`) });
+  assert.equal(householdResult.status, 409);
+  assert.equal((await objectRoutes.PUT(request({ householdMembers: [] }), { params: { id: householdId } })).status, 400);
+});
+
+test('перевірка посилань сім’ї шукає лише власні записи і блокує всі залучені господарства', async () => {
+  const first = new mongoose.Types.ObjectId().toString();
+  const second = new mongoose.Types.ObjectId().toString();
+  const absent = new mongoose.Types.ObjectId().toString();
+  const p = new mongoose.Types.ObjectId().toString();
+  const c = new mongoose.Types.ObjectId().toString();
+  const input = {
+    parents: [{ householdId: first, memberId: p }],
+    children: [{ householdId: second, memberId: c, parentIds: [p] }],
+  };
+  const filters = [];
+  Household.find = (filter) => {
+    filters.push(filter);
+    return { select: () => ({ session: () => ({ lean: async () => [
+      { _id: first, householdMembers: [{ _id: p }] },
+      { _id: second, householdMembers: [{ _id: c }] },
+    ] }) }) };
+  };
+  const locks = [];
+  Household.updateOne = async (filter, update) => { locks.push({ filter, update }); return { matchedCount: 1 }; };
+  assert.equal(await realFamilyHelpers.validateAndLockFamily(ownerId, input, {}), true);
+  assert.equal(filters[0].owner, ownerId);
+  assert.deepEqual(locks.map((entry) => entry.filter._id).sort(), [first, second].sort());
+  assert.ok(locks.every((entry) => entry.filter.owner === ownerId && entry.update.$inc.familyRevision === 1));
+  locks.length = 0;
+  assert.equal(await realFamilyHelpers.validateAndLockFamily(ownerId, {
+    ...input, children: [{ ...input.children[0], householdId: absent }],
+  }, {}), false);
+  assert.equal(locks.length, 0);
+});
+
+test('перевірка блокування враховує і батьків, і дітей лише поточного користувача', async () => {
+  const filters = [];
+  Family.exists = (filter) => {
+    filters.push(filter);
+    return { session: async () => ({ _id: 'linked' }) };
+  };
+  assert.equal(await realFamilyHelpers.isMemberLinked(ownerId, householdId, otherId, {}), true);
+  assert.deepEqual(filters[0], {
+    owner: ownerId,
+    $or: [
+      { parents: { $elemMatch: { householdId, memberId: otherId } } },
+      { children: { $elemMatch: { householdId, memberId: otherId } } },
+    ],
+  });
+  assert.equal(await realFamilyHelpers.isHouseholdLinked(ownerId, householdId, {}), true);
+  assert.deepEqual(filters[1], {
+    owner: ownerId, $or: [{ 'parents.householdId': householdId }, { 'children.householdId': householdId }],
+  });
+});
+
+test('маршрути сімей захищають власника, перевіряють склад і зберігають лише власні зв’язки', async () => {
+  reset();
+  const familyId = new mongoose.Types.ObjectId().toString();
+  const p = household.householdMembers[0]._id.toString();
+  const input = { parents: [{ householdId, memberId: p }], children: [] };
+  const saved = new Family({ ...input, owner: ownerId, familyKey: realFamilyHelpers.familyKey(input.parents) });
+  let duplicate = false;
+  let available = true;
+  let filterSeen;
+  let savedData;
+  const previousLock = familyHelpers.validateAndLockFamily;
+  familyHelpers.validateAndLockFamily = async (owner, data) => {
+    assert.equal(owner, ownerId);
+    assert.deepEqual(data, input);
+    return available;
+  };
+  try {
+    Family.exists = (filter) => {
+      filterSeen = filter;
+      return { session: async () => duplicate };
+    };
+    Family.create = async (records) => { savedData = records[0]; return [saved]; };
+    Family.find = (filter) => {
+      filterSeen = filter;
+      return { sort: () => ({ lean: async () => [] }) };
+    };
+    Family.findOne = (filter) => ({
+      session: async () => {
+        filterSeen = filter;
+        return filter.owner === ownerId && filter._id === familyId ? saved : null;
+      },
+    });
+    Family.findOneAndDelete = async (filter) => {
+      filterSeen = filter;
+      return filter.owner === ownerId && filter._id === familyId ? saved : null;
+    };
+    saved.save = async () => saved;
+    userId = null;
+    assert.equal((await familyRoutes.GET()).status, 401);
+    assert.equal((await familyRoutes.POST(request(input))).status, 401);
+    assert.equal((await familyItemRoutes.DELETE(null, { params: { id: familyId } })).status, 401);
+    userId = ownerId;
+    assert.equal((await familyRoutes.GET()).status, 200);
+    assert.deepEqual(filterSeen, { owner: ownerId });
+    assert.equal((await familyRoutes.POST(request({ parents: [], children: [] }))).status, 400);
+    duplicate = true;
+    assert.equal((await familyRoutes.POST(request(input))).status, 409);
+    duplicate = false;
+    available = false;
+    assert.equal((await familyRoutes.POST(request(input))).status, 409);
+    available = true;
+    assert.equal((await familyRoutes.POST(request(input))).status, 201);
+    assert.equal(savedData.owner, ownerId);
+    assert.equal(savedData.familyKey, realFamilyHelpers.familyKey(input.parents));
+    assert.equal((await familyItemRoutes.PUT(request(input), { params: { id: familyId } })).status, 200);
+    assert.equal((await familyItemRoutes.DELETE(null, { params: { id: familyId } })).status, 200);
+    assert.deepEqual(filterSeen, { _id: familyId, owner: ownerId });
+    userId = otherId;
+    assert.equal((await familyItemRoutes.DELETE(null, { params: { id: familyId } })).status, 404);
+  } finally {
+    familyHelpers.validateAndLockFamily = previousLock;
+  }
 });
 
 test('маршрут статистики вимагає авторизацію та запитує лише власні господарства', async () => {

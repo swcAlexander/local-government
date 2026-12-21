@@ -92,6 +92,104 @@
   gap: 12px;
 }
 
+.search {
+  display: grid;
+  gap: 8px;
+  margin-top: 20px;
+
+  label {
+    font-weight: 600;
+  }
+
+  p {
+    font-size: 0.875rem;
+    opacity: 0.8;
+  }
+}
+
+.searchControls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+
+  input,
+  select {
+    min-width: 0;
+    min-height: 44px;
+    padding: 10px 12px;
+    border: 1px solid var(--accent-border-color);
+    border-radius: 6px;
+    background: var(--bg-color);
+    color: var(--text-color);
+  }
+
+  input {
+    flex: 1 1 200px;
+  }
+
+  select {
+    flex: 0 1 180px;
+    cursor: pointer;
+  }
+
+  button {
+    min-height: 44px;
+    padding: 8px 14px;
+    border: 1px solid var(--accent-color);
+    border-radius: 6px;
+    background: transparent;
+    color: var(--text-color);
+    cursor: pointer;
+
+    &:hover {
+      background: var(--secondary-bg-color);
+    }
+  }
+}
+
+.peopleResults {
+  margin-top: 16px;
+  padding: 16px;
+  border: 1px solid var(--secondary-bg-color);
+  border-left: 4px solid var(--accent-color);
+  border-radius: 10px;
+
+  h2 {
+    font-size: 1rem;
+  }
+
+  ul {
+    display: grid;
+    gap: 10px;
+    margin: 12px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  li {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    align-items: baseline;
+  }
+
+  button {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--text-color);
+    font-weight: 600;
+    text-align: left;
+    text-decoration: underline;
+    cursor: pointer;
+  }
+
+  span {
+    font-size: 0.875rem;
+    opacity: 0.8;
+  }
+}
+
 .blockButton {
   width: 100%;
   min-height: 48px;
@@ -115,6 +213,11 @@
     opacity: 0.6;
     cursor: default;
   }
+}
+
+.statistics {
+  width: fit-content;
+  margin-left: auto;
 }
 
 @media screen and (min-width: 768px) {

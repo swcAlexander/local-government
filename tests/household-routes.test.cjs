@@ -63,7 +63,7 @@ const memberRoutes = load('src/app/api/objects/[id]/members/[memberId]/route.ts'
 const memberCollectionRoutes = load('src/app/api/objects/[id]/members/route.ts', dependencies);
 const familyRoutes = load('src/app/api/families/route.ts', dependencies);
 const familyItemRoutes = load('src/app/api/families/[id]/route.ts', dependencies);
-const { compareHouseholds } = load('src/app/pages/household/household.ts', {});
+const { compareHouseholds, searchHouseholds } = load('src/app/pages/household/household.ts', {});
 const statistics = load('src/libs/householdStatistics.ts', {});
 const familyStatistics = load('src/libs/familyStatistics.ts', { '@/libs/householdStatistics': statistics });
 const statisticsRoute = load('src/app/api/objects/statistics/route.ts', {
@@ -128,6 +128,54 @@ test('сортування враховує тільки числову част
     '0001-9', '0001-1', '0002-1', '0009-1', '0010-1', '10',
     '10000000000000000000-1', '10000000000000000001-1', 'старий запис',
   ]);
+});
+
+test('пошук знаходить господарства за номером, роком, адресою та площею землі', () => {
+  const households = [{
+    _id: '1', account: '0001-1', year: 1985, totalArea: 45,
+    address: { settlement: 'Луцьк', street: 'Волі', houseNumber: '12-А' },
+    ground: { personalFarm: 2.63 }, householdMembers: [],
+  }, {
+    _id: '2', account: '0002-1', year: 2004, totalArea: 90,
+    address: { settlement: 'Луцьк', street: 'Садова', houseNumber: '6' },
+  }];
+  const accounts = (query) => searchHouseholds(households, query).map((result) => result.household.account);
+  assert.deepEqual(accounts('0001-1'), ['0001-1']);
+  assert.deepEqual(accounts('1985'), ['0001-1']);
+  assert.deepEqual(accounts('ЛУЦЬК   вОлІ'), ['0001-1']);
+  assert.deepEqual(accounts('садова, 6'), ['0002-1']);
+  assert.deepEqual(accounts('2,6300'), ['0001-1']);
+  assert.deepEqual(accounts('невідомо'), []);
+  assert.deepEqual(accounts('  '), ['0001-1', '0002-1']);
+});
+
+test('пошук показує потрібних людей і не поєднує ПІБ різних мешканців', () => {
+  const member = (surname, name, birthday) => ({
+    surname, name, fatherName: 'Іванович', birthday, dateOfRegistration: '2000-01-01',
+  });
+  const households = [{
+    _id: '1', account: '0001-1', year: 1975, totalArea: 45,
+    address: { settlement: 'Луцьк', street: 'Волі' },
+    householdMembers: [
+      member('Коваль', 'Іван', '1990-02-09T00:00:00.000Z'),
+      member('Петренко', 'Марія', '1995-05-04'),
+    ],
+  }, {
+    _id: '2', account: '0002-1', year: 2004, totalArea: 90,
+    address: { settlement: 'Луцьк', street: 'Садова' },
+    householdMembers: [member('Коваль', 'Іван', '1975-04-01')],
+  }];
+  const matches = searchHouseholds(households, '  коваль   ІВАН  ');
+  assert.deepEqual(matches.map((result) => result.household.account), ['0001-1', '0002-1']);
+  assert.deepEqual(matches.map((result) => result.matchedMembers.map((person) => person.name)), [['Іван'], ['Іван']]);
+  assert.deepEqual(searchHouseholds(households, 'Коваль Марія'), []);
+  assert.deepEqual(searchHouseholds(households, 'Волі Коваль').map((result) => result.household.account), ['0001-1']);
+  assert.deepEqual(searchHouseholds(households, '09.02.1990')[0].matchedMembers.map((person) => person.surname), ['Коваль']);
+  assert.deepEqual(searchHouseholds(households, 'садова')[0].matchedMembers, []);
+  assert.deepEqual(searchHouseholds(households, '1975').map((result) => result.household.account), ['0001-1', '0002-1']);
+  assert.deepEqual(searchHouseholds(households, '1975', 'year').map((result) => result.household.account), ['0001-1']);
+  assert.deepEqual(searchHouseholds(households, '1975', 'people').map((result) => result.household.account), ['0002-1']);
+  assert.deepEqual(searchHouseholds(households, 'Волі Коваль', 'people'), []);
 });
 
 test('статистика враховує дати, фільтри та точну суму землі без оренди', () => {

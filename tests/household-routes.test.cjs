@@ -63,6 +63,7 @@ const memberRoutes = load('src/app/api/objects/[id]/members/[memberId]/route.ts'
 const memberCollectionRoutes = load('src/app/api/objects/[id]/members/route.ts', dependencies);
 const familyRoutes = load('src/app/api/families/route.ts', dependencies);
 const familyItemRoutes = load('src/app/api/families/[id]/route.ts', dependencies);
+const relationshipRoutes = load('src/app/api/families/relationships/route.ts', dependencies);
 const { compareHouseholds, searchHouseholds } = load('src/app/pages/household/household.ts', {});
 const statistics = load('src/libs/householdStatistics.ts', {});
 const familyStatistics = load('src/libs/familyStatistics.ts', { '@/libs/householdStatistics': statistics });
@@ -437,7 +438,9 @@ test('маршрути сімей захищають власника, пере�
   try {
     Family.exists = (filter) => {
       filterSeen = filter;
-      return { session: async () => duplicate };
+      const query = Promise.resolve(filter._id === familyId && filter.owner === ownerId);
+      query.session = async () => duplicate;
+      return query;
     };
     Family.create = async (records) => { savedData = records[0]; return [saved]; };
     Family.find = (filter) => {
@@ -452,7 +455,8 @@ test('маршрути сімей захищають власника, пере�
     });
     Family.findOneAndDelete = async (filter) => {
       filterSeen = filter;
-      return filter.owner === ownerId && filter._id === familyId ? saved : null;
+      const versionMatches = filter.revision === saved.revision || (filter.$or && saved.revision === 0);
+      return filter.owner === ownerId && filter._id === familyId && versionMatches ? saved : null;
     };
     saved.save = async () => saved;
     userId = null;
@@ -472,11 +476,89 @@ test('маршрути сімей захищають власника, пере�
     assert.equal((await familyRoutes.POST(request(input))).status, 201);
     assert.equal(savedData.owner, ownerId);
     assert.equal(savedData.familyKey, realFamilyHelpers.familyKey(input.parents));
-    assert.equal((await familyItemRoutes.PUT(request(input), { params: { id: familyId } })).status, 200);
-    assert.equal((await familyItemRoutes.DELETE(null, { params: { id: familyId } })).status, 200);
-    assert.deepEqual(filterSeen, { _id: familyId, owner: ownerId });
+    assert.equal((await familyItemRoutes.PUT(request({ ...input, revision: 1 }), { params: { id: familyId } })).status, 409);
+    assert.equal((await familyItemRoutes.PUT(request({ ...input, revision: 0 }), { params: { id: familyId } })).status, 200);
+    assert.equal(saved.revision, 1);
+    assert.equal((await familyItemRoutes.PUT(request({ ...input, revision: 0 }), { params: { id: familyId } })).status, 409);
+    const deleteRequest = (revision) => new Request(`http://localhost?revision=${revision}`, { method: 'DELETE' });
+    assert.equal((await familyItemRoutes.DELETE(deleteRequest(0), { params: { id: familyId } })).status, 409);
+    assert.equal((await familyItemRoutes.DELETE(deleteRequest(1), { params: { id: familyId } })).status, 200);
+    assert.deepEqual(filterSeen, { _id: familyId, owner: ownerId, revision: 1 });
     userId = otherId;
-    assert.equal((await familyItemRoutes.DELETE(null, { params: { id: familyId } })).status, 404);
+    assert.equal((await familyItemRoutes.DELETE(deleteRequest(1), { params: { id: familyId } })).status, 404);
+  } finally {
+    familyHelpers.validateAndLockFamily = previousLock;
+  }
+});
+
+test('зв’язок зберігається атомарно у вибраній сім’ї без втрати інших дітей', async () => {
+  reset();
+  const familyId = new mongoose.Types.ObjectId().toString();
+  const parentId = new mongoose.Types.ObjectId().toString();
+  const secondParentId = new mongoose.Types.ObjectId().toString();
+  const firstChildId = new mongoose.Types.ObjectId().toString();
+  const secondChildId = new mongoose.Types.ObjectId().toString();
+  const otherHousehold = new mongoose.Types.ObjectId().toString();
+  const ref = (memberId, house = householdId) => ({ householdId: house, memberId });
+  const parent = ref(parentId);
+  const child = ref(firstChildId, otherHousehold);
+  const secondParent = ref(secondParentId);
+  const family = new Family({
+    _id: familyId, owner: ownerId, familyKey: realFamilyHelpers.familyKey([parent]),
+    parents: [parent], children: [{ ...child, parentIds: [parentId] }],
+  });
+  let familySaves = 0;
+  family.save = async () => { familySaves++; return family; };
+  Family.findOne = (filter) => ({ session: async () => filter.owner === ownerId && filter._id === familyId ? family : null });
+  Family.exists = () => ({ session: async () => false });
+  const previousLock = familyHelpers.validateAndLockFamily;
+  familyHelpers.validateAndLockFamily = async (owner, input) => {
+    assert.equal(owner, ownerId);
+    assert.ok(input.children.some((item) => item.memberId === firstChildId));
+    return true;
+  };
+  try {
+    userId = null;
+    assert.equal((await relationshipRoutes.POST(request({ parent, child, familyId }))).status, 401);
+    userId = ownerId;
+    assert.equal((await relationshipRoutes.POST(request({ parent, child: parent, familyId }))).status, 400);
+    assert.equal((await relationshipRoutes.POST(request({ parent, child, familyId }))).status, 200);
+    assert.equal(familySaves, 0);
+    assert.equal((await relationshipRoutes.POST(request({ parent: secondParent, child, familyId }))).status, 200);
+    assert.equal(familySaves, 1);
+    assert.equal(family.revision, 1);
+    assert.deepEqual(family.children[0].parentIds.map(String), [parentId, secondParentId]);
+    assert.equal((await relationshipRoutes.POST(request({ parent, child: ref(secondChildId), familyId }))).status, 200);
+    assert.equal(familySaves, 2);
+    assert.equal(family.children.length, 2);
+    assert.deepEqual(family.children[0].parentIds.map(String), [parentId, secondParentId]);
+    userId = otherId;
+    assert.equal((await relationshipRoutes.POST(request({ parent, child, familyId }))).status, 404);
+  } finally {
+    familyHelpers.validateAndLockFamily = previousLock;
+  }
+});
+
+test('створення зв’язку перевіряє дублікати й належність вибраних людей', async () => {
+  reset();
+  const parent = { householdId, memberId: new mongoose.Types.ObjectId().toString() };
+  const child = { householdId, memberId: new mongoose.Types.ObjectId().toString() };
+  let duplicate = true;
+  let available = true;
+  let created;
+  Family.exists = () => ({ session: async () => duplicate });
+  Family.create = async (records) => { created = records[0]; return [new Family(created)]; };
+  const previousLock = familyHelpers.validateAndLockFamily;
+  familyHelpers.validateAndLockFamily = async () => available;
+  try {
+    assert.equal((await relationshipRoutes.POST(request({ parent, child, familyId: null }))).status, 409);
+    duplicate = false;
+    available = false;
+    assert.equal((await relationshipRoutes.POST(request({ parent, child, familyId: null }))).status, 409);
+    available = true;
+    assert.equal((await relationshipRoutes.POST(request({ parent, child, familyId: null }))).status, 201);
+    assert.equal(created.owner, ownerId);
+    assert.deepEqual(created.children[0].parentIds, [parent.memberId]);
   } finally {
     familyHelpers.validateAndLockFamily = previousLock;
   }

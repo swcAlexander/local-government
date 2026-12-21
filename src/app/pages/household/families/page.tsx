@@ -2,13 +2,13 @@
 
 import { FormEvent, useEffect, useMemo, useState } from 'react';
 import { useSession } from 'next-auth/react';
-import type { FamilyChild, FamilyInput, PersonRef } from '@/libs/families';
+import type { FamilyChild, FamilyInput, PersonRef, SavedFamily } from '@/libs/families';
 import BackLink from '../BackLink';
 import Modal from '../Modal';
 import type { Household } from '../household';
 import styles from './page.module.scss';
 
-type Family = FamilyInput & { _id: string };
+type Family = SavedFamily;
 type Choice = PersonRef & { label: string };
 const refKey = (ref: PersonRef) => `${ref.householdId}:${ref.memberId}`;
 
@@ -164,7 +164,7 @@ export default function FamiliesPage() {
       const response = await fetch(editor?.family ? `/api/families/${editor.family._id}` : '/api/families', {
         method: editor?.family ? 'PUT' : 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(input),
+        body: JSON.stringify(editor?.family ? { ...input, revision: editor.family.revision ?? 0 } : input),
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'Не вдалося зберегти сім’ю.');
@@ -184,7 +184,7 @@ export default function FamiliesPage() {
     setBusy(true);
     setError('');
     try {
-      const response = await fetch(`/api/families/${family._id}`, { method: 'DELETE' });
+      const response = await fetch(`/api/families/${family._id}?revision=${family.revision ?? 0}`, { method: 'DELETE' });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'Не вдалося видалити сім’ю.');
       setFamilies((current) => current.filter((item) => item._id !== family._id));

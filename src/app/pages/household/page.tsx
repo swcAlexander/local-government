@@ -272,7 +272,7 @@ const HouseholdPage = () => {
           )}
           {modal?.type === 'members' && selected && (
             <Modal title={`Мешканці господарства ${selected.account}`} busy={modalBusy} onClose={() => setModal(null)}>
-              <MembersPanel householdId={selected._id} members={selected.householdMembers ?? []}
+              <MembersPanel householdId={selected._id} members={selected.householdMembers ?? []} households={households}
                 onChange={(members) => updateMembers(selected._id, members)} onBusyChange={setModalBusy} />
             </Modal>
           )}

@@ -6,7 +6,7 @@ import { useSession } from 'next-auth/react';
 import HouseholdForm from './HouseholdForm';
 import MembersPanel, { Member } from './MembersPanel';
 import Modal from './Modal';
-import { compareHouseholds, Household } from './household';
+import { compareHouseholds, Household, HouseholdSearchScope, normalizeHouseholdSearch, searchHouseholds } from './household';
 import styles from './page.module.scss';
 
 type ActiveModal =
@@ -23,7 +23,13 @@ const HouseholdPage = () => {
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [loadError, setLoadError] = useState('');
+  const [search, setSearch] = useState('');
+  const [searchScope, setSearchScope] = useState<HouseholdSearchScope>('all');
   const sortedHouseholds = useMemo(() => [...households].sort(compareHouseholds), [households]);
+  const hasSearch = Boolean(normalizeHouseholdSearch(search));
+  const searchResults = useMemo(() => searchHouseholds(sortedHouseholds, search, searchScope), [sortedHouseholds, search, searchScope]);
+  const matchedPeople = useMemo(() => searchResults.flatMap(({ household, matchedMembers }) =>
+    matchedMembers.map((member) => ({ household, member }))), [searchResults]);
   const selected = modal && modal.type !== 'new'
     ? households.find((item) => item._id === modal.id)
     : undefined;
@@ -72,6 +78,8 @@ const HouseholdPage = () => {
       setModalBusy(false);
       setError('');
       setIsLoading(true);
+      setSearch('');
+      setSearchScope('all');
       return;
     }
     if (status !== 'authenticated') return;
@@ -112,8 +120,31 @@ const HouseholdPage = () => {
               onClick={() => setModal({ type: 'new' })}>
               Додати господарство
             </button>
-            <Link href="/pages/household/statistics" className={styles.blockButton}>Статистика</Link>
             <Link href="/pages/household/families" className={styles.blockButton}>Сім&apos;ї та родинні зв&apos;язки</Link>
+            <Link href="/pages/household/statistics" className={`${styles.blockButton} ${styles.statistics}`}>Статистика</Link>
+          </div>
+          <div className={styles.search}>
+            <label htmlFor="household-search">Пошук господарств і людей</label>
+            <div className={styles.searchControls}>
+              <input id="household-search" type="search" value={search}
+                placeholder="Номер, адреса, рік, ПІБ та інші дані"
+                disabled={isLoading || Boolean(loadError)}
+                onChange={(event) => setSearch(event.target.value)} />
+              <select aria-label="Шукати за" value={searchScope} disabled={isLoading || Boolean(loadError)}
+                onChange={(event) => setSearchScope(event.target.value as HouseholdSearchScope)}>
+                <option value="all">Усі дані</option>
+                <option value="account">Номер об&apos;єкта</option>
+                <option value="year">Рік побудови</option>
+                <option value="address">Адреса</option>
+                <option value="building">Дані будинку</option>
+                <option value="land">Земля</option>
+                <option value="people">Дані людини</option>
+              </select>
+              {search && <button type="button" onClick={() => setSearch('')}>Очистити</button>}
+            </div>
+            {hasSearch && !isLoading && !loadError && (
+              <p role="status">Знайдено господарств: {searchResults.length}; записів про людей: {matchedPeople.length}.</p>
+            )}
           </div>
           {error && <p className={styles.error} role="alert">{error}</p>}
           {isLoading ? (
@@ -121,6 +152,29 @@ const HouseholdPage = () => {
           ) : loadError ? (
             <p className={styles.error} role="alert">{loadError}</p>
           ) : (
+            <>
+            {matchedPeople.length > 0 && (
+              <section className={styles.peopleResults} aria-label="Знайдені люди">
+                <h2>Знайдені люди</h2>
+                <ul>
+                  {matchedPeople.map(({ household, member }, index) => {
+                    const name = [member.surname, member.name, member.fatherName].filter(Boolean).join(' ');
+                    const address = [household.address?.settlement, household.address?.street, household.address?.houseNumber]
+                      .filter(Boolean).join(', ');
+                    return (
+                      <li key={`${household._id}-${member._id ?? index}`}>
+                        <button type="button" disabled={Boolean(deletingId)} aria-haspopup="dialog"
+                          aria-label={`${name}: переглянути мешканців господарства ${household.account}`}
+                          onClick={() => setModal({ type: 'members', id: household._id })}>
+                          {name}
+                        </button>
+                        <span>№ {household.account}{address ? ` · ${address}` : ''}</span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            )}
             <div className={styles.tableWrap}>
               <table className={styles.table}>
                 <thead>
@@ -136,9 +190,9 @@ const HouseholdPage = () => {
                   </tr>
                 </thead>
                 <tbody>
-                  {sortedHouseholds.length === 0 ? (
-                    <tr><td colSpan={8}>Поки немає господарств.</td></tr>
-                  ) : sortedHouseholds.map((household) => {
+                  {searchResults.length === 0 ? (
+                    <tr><td colSpan={8}>{hasSearch ? 'За вашим запитом нічого не знайдено.' : 'Поки немає господарств.'}</td></tr>
+                  ) : searchResults.map(({ household }) => {
                     const address = household.address;
                     const addressText = [address?.settlement, address?.street, address?.houseNumber]
                       .filter(Boolean).join(', ');
@@ -207,6 +261,7 @@ const HouseholdPage = () => {
                 </tbody>
               </table>
             </div>
+            </>
           )}
 
           {(modal?.type === 'new' || (modal?.type === 'edit' && selected)) && (

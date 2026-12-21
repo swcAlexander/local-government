@@ -1,6 +1,6 @@
 'use client';
 
-import { FormEvent, useState } from 'react';
+import { FormEvent, useEffect, useRef, useState } from 'react';
 import styles from './members.module.scss';
 
 export type Member = {
@@ -18,6 +18,7 @@ type Props = {
   householdId: string;
   members: Member[];
   onChange: (members: Member[]) => void;
+  onBusyChange?: (busy: boolean) => void;
 };
 
 const formatDate = (value?: string) =>
@@ -30,11 +31,16 @@ const localToday = () => {
   return [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0')].join('-');
 };
 
-const MembersPanel = ({ householdId, members, onChange }: Props) => {
+const MembersPanel = ({ householdId, members, onChange, onBusyChange }: Props) => {
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingMember, setEditingMember] = useState<Member | null>(null);
   const [error, setError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const formRef = useRef<HTMLFormElement>(null);
+
+  useEffect(() => {
+    if (isFormOpen) formRef.current?.querySelector('input')?.focus();
+  }, [isFormOpen, editingMember]);
 
   const closeForm = () => {
     setIsFormOpen(false);
@@ -55,6 +61,7 @@ const MembersPanel = ({ householdId, members, onChange }: Props) => {
     event.preventDefault();
     setError('');
     setIsSubmitting(true);
+    onBusyChange?.(true);
 
     const formElement = event.currentTarget;
     const form = new FormData(formElement);
@@ -84,6 +91,7 @@ const MembersPanel = ({ householdId, members, onChange }: Props) => {
       setError(submitError instanceof Error ? submitError.message : 'Сталася помилка.');
     } finally {
       setIsSubmitting(false);
+      onBusyChange?.(false);
     }
   };
 
@@ -95,6 +103,7 @@ const MembersPanel = ({ householdId, members, onChange }: Props) => {
     if (!window.confirm(`Видалити запис про ${member.surname} ${member.name}?`)) return;
     setError('');
     setIsSubmitting(true);
+    onBusyChange?.(true);
     try {
       const response = await fetch(`/api/objects/${householdId}/members/${member._id}`, {
         method: 'DELETE',
@@ -105,32 +114,29 @@ const MembersPanel = ({ householdId, members, onChange }: Props) => {
       setError(deleteError instanceof Error ? deleteError.message : 'Сталася помилка.');
     } finally {
       setIsSubmitting(false);
+      onBusyChange?.(false);
     }
   };
 
   return (
     <div className={styles.panel}>
-      <div className={styles.header}>
+      {!isFormOpen && <div className={styles.header}>
         <h3>Мешканці господарства</h3>
         <button
           type="button"
           className={styles.toggle}
           disabled={isSubmitting}
           onClick={() => {
-            if (isFormOpen) {
-              closeForm();
-            } else {
-              setEditingMember(null);
-              setError('');
-              setIsFormOpen(true);
-            }
+            setEditingMember(null);
+            setError('');
+            setIsFormOpen(true);
           }}
         >
-          {isFormOpen ? 'Скасувати' : '+ Додати людину'}
+          + Додати людину
         </button>
-      </div>
+      </div>}
 
-      {members.length === 0 ? (
+      {!isFormOpen && (members.length === 0 ? (
         <p className={styles.empty}>У господарстві поки немає записаних людей.</p>
       ) : (
         <ul className={styles.list}>
@@ -184,12 +190,12 @@ const MembersPanel = ({ householdId, members, onChange }: Props) => {
             </li>
           ))}
         </ul>
-      )}
+      ))}
 
       {error && <p className={styles.error} role="alert">{error}</p>}
 
       {isFormOpen && (
-        <form key={editingMember?._id ?? 'new'} className={styles.form} onSubmit={handleSubmit}>
+        <form ref={formRef} key={editingMember?._id ?? 'new'} className={styles.form} onSubmit={handleSubmit}>
           <h4 className={styles.formTitle}>{editingMember ? 'Редагувати людину' : 'Додати людину'}</h4>
           <label>
             Прізвище
@@ -221,6 +227,9 @@ const MembersPanel = ({ householdId, members, onChange }: Props) => {
           </label>
           <button type="submit" className={styles.submit} disabled={isSubmitting}>
             {isSubmitting ? 'Зберігаємо...' : 'Зберегти'}
+          </button>
+          <button type="button" className={styles.toggle} onClick={closeForm} disabled={isSubmitting}>
+            Повернутися до списку
           </button>
         </form>
       )}

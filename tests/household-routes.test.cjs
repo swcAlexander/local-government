@@ -33,6 +33,7 @@ let userId = ownerId;
 let household;
 let calls;
 let saves;
+let updateOptions;
 
 const dependencies = {
   'next-auth': { getServerSession: async () => userId ? { user: { id: userId } } : null },
@@ -44,11 +45,13 @@ const dependencies = {
 const objectRoutes = load('src/app/api/objects/[id]/route.ts', dependencies);
 const objectCollectionRoutes = load('src/app/api/objects/route.ts', dependencies);
 const memberRoutes = load('src/app/api/objects/[id]/members/[memberId]/route.ts', dependencies);
+const { compareHouseholds } = load('src/app/pages/household/household.ts', {});
 
 function reset() {
   userId = ownerId;
   calls = [];
   saves = 0;
+  updateOptions = undefined;
   household = new Household({
     _id: householdId,
     owner: ownerId,
@@ -66,7 +69,8 @@ function reset() {
     calls.push(filter);
     return filter._id === householdId && filter.owner === ownerId ? household : null;
   };
-  Household.findOneAndUpdate = async (filter, update) => {
+  Household.findOneAndUpdate = async (filter, update, options) => {
+    updateOptions = options;
     calls.push({ filter, update });
     return filter._id === householdId && filter.owner === ownerId ? household : null;
   };
@@ -84,6 +88,17 @@ function request(data) {
   });
 }
 
+test('сортування враховує тільки числову частину номера до дефіса', () => {
+  const accounts = [
+    '0009-1', '0010-1', '0001-9', '0002-1', '0001-1', '10',
+    '10000000000000000001-1', '10000000000000000000-1', 'старий запис',
+  ];
+  assert.deepEqual(accounts.map((account) => ({ account })).sort(compareHouseholds).map((item) => item.account), [
+    '0001-9', '0001-1', '0002-1', '0009-1', '0010-1', '10',
+    '10000000000000000000-1', '10000000000000000001-1', 'старий запис',
+  ]);
+});
+
 test('господарство доступне лише авторизованому власнику облікового запису', async () => {
   reset();
   const context = { params: { id: householdId } };
@@ -96,7 +111,10 @@ test('господарство доступне лише авторизован�
   assert.equal((await objectRoutes.PUT(request({ year: 2020 }), context)).status, 404);
   userId = ownerId;
   assert.equal((await objectRoutes.GET(null, context)).status, 200);
-  assert.equal((await objectRoutes.PUT(request({ year: 2020 }), context)).status, 200);
+  const response = await objectRoutes.PUT(request({ year: 2020 }), context);
+  assert.equal(response.status, 200);
+  assert.equal(response.body.data, household);
+  assert.deepEqual(updateOptions, { runValidators: true, new: true });
   assert.deepEqual(calls.at(-1), {
     filter: { _id: householdId, owner: ownerId },
     update: { $set: { year: 2020 } },
@@ -144,6 +162,7 @@ test('нове господарство передає адресу в моде�
     body: JSON.stringify({ owner: otherId, account: '2', year: 2000, totalArea: 40, ground: {}, address }),
   }));
   assert.equal(response.status, 201);
+  assert.deepEqual(response.body.data.toObject().address, address);
   assert.equal(calls[0].owner, ownerId);
   const created = new Household(calls[0]);
   assert.equal(created.validateSync(), undefined);

@@ -56,16 +56,16 @@ export async function PUT(req: Request, { params }: Context) {
         const updated = await Household.findOneAndUpdate(
             { _id: params.id, owner: session.user.id },
             { $set: data },
-            { runValidators: true },
+            { runValidators: true, new: true },
         );
         if (!updated) {
             return NextResponse.json({ error: "Not found" }, { status: 404 });
         }
+        return NextResponse.json({ message: "Object updated!", data: updated }, { status: 200 });
     } catch (error) {
         if (error instanceof mongoose.Error.ValidationError || error instanceof mongoose.Error.CastError) {
             return NextResponse.json({ error: "Invalid data" }, { status: 400 });
         }
         throw error;
     }
-    return NextResponse.json({ message: "Object updated!" }, { status: 200 });
 }

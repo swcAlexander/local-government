@@ -22,8 +22,8 @@ export async function POST(req: Request) {
     }
     const data = await req.json();
     await connectMongoDB();
-    await Household.create({ ...data, owner: session.user.id });
-    return NextResponse.json({message: "Object created!"}, {status: 201});  
+    const created = await Household.create({ ...data, owner: session.user.id });
+    return NextResponse.json({message: "Object created!", data: created}, {status: 201});
 }
 
 export async function DELETE(req: NextRequest) {

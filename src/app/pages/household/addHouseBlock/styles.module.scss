@@ -37,6 +37,13 @@
       width: 20px;
       min-height: 20px;
     }
+
+    .field {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 4px;
+      font-size: 0.875rem;
+    }
   }
 }
 

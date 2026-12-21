@@ -1,59 +1,44 @@
 'use client';
 
-import { FormEvent, Fragment, useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useSession } from 'next-auth/react';
-import AddressFields, { Address, addressFromForm } from './AddressFields';
+import HouseholdForm from './HouseholdForm';
 import MembersPanel, { Member } from './MembersPanel';
+import Modal from './Modal';
+import { compareHouseholds, Household } from './household';
 import styles from './page.module.scss';
 
-type Household = {
-  householdMembers?: Member[];
-  _id: string;
-  account: string;
-  year: number;
-  totalArea: number;
-  livinSpace?: number;
-  numberOfRooms?: number;
-  address?: Partial<Address>;
-};
+type ActiveModal =
+  | { type: 'new' }
+  | { type: 'edit' | 'members'; id: string }
+  | null;
 
-const Household = () => {
+const HouseholdPage = () => {
   const { status } = useSession();
   const [households, setHouseholds] = useState<Household[]>([]);
-  const [isLoading, setIsLoading] = useState(false);
-  const [openId, setOpenId] = useState<string | null>(null);
-  const [addressId, setAddressId] = useState<string | null>(null);
-  const [savingAddress, setSavingAddress] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+  const [modal, setModal] = useState<ActiveModal>(null);
+  const [modalBusy, setModalBusy] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [loadError, setLoadError] = useState('');
+  const sortedHouseholds = useMemo(() => [...households].sort(compareHouseholds), [households]);
+  const selected = modal && modal.type !== 'new'
+    ? households.find((item) => item._id === modal.id)
+    : undefined;
 
   const updateMembers = (id: string, members: Member[]) =>
     setHouseholds((current) =>
       current.map((item) => (item._id === id ? { ...item, householdMembers: members } : item)),
     );
 
-  const saveAddress = async (event: FormEvent<HTMLFormElement>, id: string) => {
-    event.preventDefault();
-    const address = addressFromForm(new FormData(event.currentTarget));
-    setError('');
-    setSavingAddress(true);
-    try {
-      const response = await fetch(`/api/objects/${id}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ address }),
-      });
-      if (!response.ok) throw new Error('Не вдалося зберегти адресу. Спробуйте ще раз.');
-      setHouseholds((current) =>
-        current.map((item) => item._id === id ? { ...item, address } : item),
-      );
-      setAddressId(null);
-    } catch (saveError) {
-      setError(saveError instanceof Error ? saveError.message : 'Сталася помилка.');
-    } finally {
-      setSavingAddress(false);
-    }
+  const handleSaved = (saved: Household) => {
+    setHouseholds((current) =>
+      current.some((item) => item._id === saved._id)
+        ? current.map((item) => item._id === saved._id ? saved : item)
+        : [...current, saved],
+    );
+    setModal(null);
   };
 
   const deleteHousehold = async (household: Household) => {
@@ -66,8 +51,6 @@ const Household = () => {
       });
       if (!response.ok) throw new Error('Не вдалося видалити господарство. Спробуйте ще раз.');
       setHouseholds((current) => current.filter((item) => item._id !== household._id));
-      setOpenId((current) => current === household._id ? null : current);
-      setAddressId((current) => current === household._id ? null : current);
     } catch (deleteError) {
       setError(deleteError instanceof Error ? deleteError.message : 'Сталася помилка.');
     } finally {
@@ -76,18 +59,33 @@ const Household = () => {
   };
 
   useEffect(() => {
+    if (status === 'unauthenticated') {
+      setHouseholds([]);
+      setModal(null);
+      setModalBusy(false);
+      setError('');
+      setIsLoading(true);
+      return;
+    }
     if (status !== 'authenticated') return;
 
+    const controller = new AbortController();
     setIsLoading(true);
     setLoadError('');
-    fetch('/api/objects')
+    fetch('/api/objects', { signal: controller.signal })
       .then(async (response) => {
         if (!response.ok) throw new Error('Не вдалося завантажити господарства.');
         const result = await response.json();
-        setHouseholds(result.data || []);
+        if (!Array.isArray(result.data)) throw new Error('Некоректна відповідь сервера.');
+        setHouseholds(result.data);
       })
-      .catch(() => setLoadError('Не вдалося завантажити господарства. Оновіть сторінку.'))
-      .finally(() => setIsLoading(false));
+      .catch(() => {
+        if (!controller.signal.aborted) setLoadError('Не вдалося завантажити господарства. Оновіть сторінку.');
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setIsLoading(false);
+      });
+    return () => controller.abort();
   }, [status]);
 
   return (
@@ -102,9 +100,10 @@ const Household = () => {
       )}
       {status === 'authenticated' && (
         <>
-          <a href="./household/addHouseBlock" className={styles.blockButton}>
+          <button type="button" className={styles.blockButton} aria-haspopup="dialog" disabled={isLoading || Boolean(loadError)}
+            onClick={() => setModal({ type: 'new' })}>
             Додати господарство
-          </a>
+          </button>
           {error && <p className={styles.error} role="alert">{error}</p>}
           {isLoading ? (
             <p>Завантаження господарств...</p>
@@ -126,99 +125,90 @@ const Household = () => {
                   </tr>
                 </thead>
                 <tbody>
-                  {households.length === 0 ? (
-                    <tr>
-                      <td colSpan={8}>Поки немає господарств.</td>
-                    </tr>
-                  ) : (
-                    households.map((household) => {
-                      const members = household.householdMembers ?? [];
-                      const isOpen = openId === household._id;
-                      const address = household.address;
-                      const addressText = [address?.settlement, address?.street, address?.houseNumber]
-                        .filter(Boolean).join(', ');
-                      return (
-                        <Fragment key={household._id}>
-                          <tr>
-                            <td>{household.account}</td>
-                            <td>
-                              <div className={styles.addressSummary}>
-                                <span>{addressText || 'Адресу не вказано'}</span>
-                                <button
-                                  type="button"
-                                  className={styles.membersButton}
-                                  aria-label={`Редагувати адресу господарства ${household.account}`}
-                                  aria-expanded={addressId === household._id}
-                                  disabled={savingAddress || Boolean(deletingId)}
-                                  onClick={() => {
-                                    setError('');
-                                    setAddressId(addressId === household._id ? null : household._id);
-                                  }}
-                                >
-                                  {addressId === household._id ? 'Скасувати' : 'Редагувати'}
-                                </button>
-                              </div>
-                            </td>
-                            <td>{household.year}</td>
-                            <td>{household.totalArea}</td>
-                            <td>{household.livinSpace ?? '-'}</td>
-                            <td>{household.numberOfRooms ?? '-'}</td>
-                            <td>
-                              <button
-                                type="button"
-                                className={styles.membersButton}
-                                onClick={() => setOpenId(isOpen ? null : household._id)}
-                              >
-                                Люди ({members.length})
-                              </button>
-                            </td>
-                            <td>
-                              <button
-                                type="button"
-                                className={styles.membersButton}
-                                aria-label={`Видалити господарство ${household.account}`}
-                                disabled={savingAddress || Boolean(deletingId)}
-                                onClick={() => deleteHousehold(household)}
-                              >
-                                {deletingId === household._id ? 'Видаляємо...' : 'Видалити'}
-                              </button>
-                            </td>
-                          </tr>
-                          {addressId === household._id && (
-                            <tr>
-                              <td colSpan={8} className={styles.membersCell}>
-                                <form
-                                  key={household._id}
-                                  className={styles.addressEditor}
-                                  onSubmit={(event) => saveAddress(event, household._id)}
-                                >
-                                  <h3>Адреса господарства № {household.account}</h3>
-                                  <AddressFields address={address} />
-                                  <button type="submit" className={styles.saveButton} disabled={savingAddress || Boolean(deletingId)}>
-                                    {savingAddress ? 'Зберігаємо...' : 'Зберегти адресу'}
-                                  </button>
-                                </form>
-                              </td>
-                            </tr>
-                          )}
-                          {isOpen && (
-                            <tr>
-                              <td colSpan={8} className={styles.membersCell}>
-                                <MembersPanel
-                                  householdId={household._id}
-                                  members={members}
-                                  onChange={(updated) => updateMembers(household._id, updated)}
-                                />
-                              </td>
-                            </tr>
-                          )}
-                        </Fragment>
-                      );
-                    })
-                  )}
+                  {sortedHouseholds.length === 0 ? (
+                    <tr><td colSpan={8}>Поки немає господарств.</td></tr>
+                  ) : sortedHouseholds.map((household) => {
+                    const address = household.address;
+                    const addressText = [address?.settlement, address?.street, address?.houseNumber]
+                      .filter(Boolean).join(', ');
+                    const openEditor = () => {
+                      if (!deletingId) setModal({ type: 'edit', id: household._id });
+                    };
+                    return (
+                      <tr
+                        key={household._id}
+                        className={styles.householdRow}
+                        tabIndex={0}
+                        title="Натисніть, щоб редагувати господарство"
+                        onClick={openEditor}
+                        onKeyDown={(event) => {
+                          if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) {
+                            event.preventDefault();
+                            openEditor();
+                          }
+                        }}
+                      >
+                        <td>
+                          <button
+                            type="button"
+                            className={styles.accountButton}
+                            aria-label={`Редагувати господарство ${household.account}`}
+                            aria-haspopup="dialog"
+                            disabled={Boolean(deletingId)}
+                            onClick={(event) => { event.stopPropagation(); openEditor(); }}
+                          >
+                            {household.account}
+                          </button>
+                        </td>
+                        <td>{addressText || 'Адресу не вказано'}</td>
+                        <td>{household.year}</td>
+                        <td>{household.totalArea}</td>
+                        <td>{household.livinSpace ?? '-'}</td>
+                        <td>{household.numberOfRooms ?? '-'}</td>
+                        <td>
+                          <button
+                            type="button"
+                            className={styles.membersButton}
+                            aria-haspopup="dialog"
+                            disabled={Boolean(deletingId)}
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              setModal({ type: 'members', id: household._id });
+                            }}
+                          >
+                            Люди ({household.householdMembers?.length ?? 0})
+                          </button>
+                        </td>
+                        <td>
+                          <button
+                            type="button"
+                            className={styles.membersButton}
+                            aria-label={`Видалити господарство ${household.account}`}
+                            disabled={Boolean(deletingId)}
+                            onClick={(event) => { event.stopPropagation(); deleteHousehold(household); }}
+                          >
+                            {deletingId === household._id ? 'Видаляємо...' : 'Видалити'}
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
+          )}
+
+          {(modal?.type === 'new' || (modal?.type === 'edit' && selected)) && (
+            <Modal title={modal.type === 'new' ? 'Додати господарство' : 'Редагувати господарство'}
+              busy={modalBusy} onClose={() => setModal(null)}>
+              <HouseholdForm household={selected} onSaved={handleSaved} onBusyChange={setModalBusy} />
+            </Modal>
+          )}
+          {modal?.type === 'members' && selected && (
+            <Modal title={`Мешканці господарства ${selected.account}`} busy={modalBusy} onClose={() => setModal(null)}>
+              <MembersPanel householdId={selected._id} members={selected.householdMembers ?? []}
+                onChange={(members) => updateMembers(selected._id, members)} onBusyChange={setModalBusy} />
+            </Modal>
           )}
         </>
       )}
@@ -226,4 +216,4 @@ const Household = () => {
   );
 };
 
-export default Household;
+export default HouseholdPage;

@@ -65,6 +65,7 @@ const familyRoutes = load('src/app/api/families/route.ts', dependencies);
 const familyItemRoutes = load('src/app/api/families/[id]/route.ts', dependencies);
 const relationshipRoutes = load('src/app/api/families/relationships/route.ts', dependencies);
 const { compareHouseholds, searchHouseholds } = load('src/app/pages/household/household.ts', {});
+const { relationshipLines } = load('src/app/pages/household/relationshipLines.ts', {});
 const statistics = load('src/libs/householdStatistics.ts', {});
 const familyStatistics = load('src/libs/familyStatistics.ts', { '@/libs/householdStatistics': statistics });
 const statisticsRoute = load('src/app/api/objects/statistics/route.ts', {
@@ -119,6 +120,35 @@ function request(data) {
     body: JSON.stringify(data),
   });
 }
+
+test('лінії зв’язків огинають картки та потовщують спільний маршрут дитини', () => {
+  const rect = (left, top, width, height) => ({ left, top, width, height, right: left + width });
+  const board = rect(0, 0, 440, 500);
+  const list = rect(20, 0, 400, 500);
+  const child = rect(20, 300, 180, 120);
+  const lines = relationshipLines([
+    { key: 'mother', childKey: 'child', child, parent: rect(20, 0, 180, 120) },
+    { key: 'father', childKey: 'child', child, parent: rect(240, 0, 180, 120) },
+  ], list, board);
+  assert.match(lines[0].path, /^M 200 340 H .* Q .* V .* Q .* H 200$/);
+  assert.match(lines[1].path, /^M 200 340 H .* Q .* V .* Q .* H 240$/);
+  assert.ok(lines.some((line) => line.key === 'child:shared-start' && line.width > lines[0].width));
+  assert.ok(lines.some((line) => line.key.startsWith('child:shared-') && line.path.includes(' V ') && line.width > lines[0].width));
+});
+
+test('на вузькому екрані лінії обходять картки і мають окремі маршрути для дітей', () => {
+  const rect = (left, top, width, height) => ({ left, top, width, height, right: left + width });
+  const board = rect(0, 0, 280, 600);
+  const list = rect(20, 0, 240, 600);
+  const parent = rect(20, 0, 240, 120);
+  const lines = relationshipLines([
+    { key: 'first', childKey: 'first', child: rect(20, 200, 240, 120), parent },
+    { key: 'second', childKey: 'second', child: rect(20, 400, 240, 120), parent },
+  ], list, board);
+  assert.match(lines[0].path, /^M 260 240 H .* Q 270 240 270 .* H 260$/);
+  assert.match(lines[1].path, /^M 260 440 H .* Q 274 440 274 .* H 260$/);
+  assert.equal(lines.length, 2);
+});
 
 test('сортування враховує тільки числову частину номера до дефіса', () => {
   const accounts = [

@@ -4,13 +4,14 @@ import { DragEvent, useEffect, useMemo, useRef, useState } from 'react';
 import type { PersonRef, SavedFamily } from '@/libs/families';
 import type { Household } from './household';
 import type { Member } from './MembersPanel';
+import { relationshipLines } from './relationshipLines';
 import styles from './members.module.scss';
 
 type BoardPerson = PersonRef & { member: Member; account: string; external: boolean };
 type Edge = { child: BoardPerson; parent: BoardPerson };
 type FamilyChoice = { id: string | null; label: string };
 type PendingLink = { child: BoardPerson; parent: BoardPerson; choices: FamilyChoice[] };
-type Line = { key: string; path: string };
+type Line = { key: string; path: string; width: number };
 
 const keyOf = (person: PersonRef) => `${person.householdId}:${person.memberId}`;
 const samePerson = (first: PersonRef, second: PersonRef) => keyOf(first) === keyOf(second);
@@ -106,23 +107,16 @@ export default function RelationshipsBoard({ householdId, members, households, d
     const board = boardRef.current;
     if (!board) return;
     const update = () => {
+      const list = board.querySelector('ul');
+      if (!list) return;
       const bounds = board.getBoundingClientRect();
-      const next = edges.flatMap(({ child, parent }) => {
+      const relations = edges.flatMap(({ child, parent }) => {
         const first = cardRefs.current.get(keyOf(child))?.getBoundingClientRect();
         const second = cardRefs.current.get(keyOf(parent))?.getBoundingClientRect();
         if (!first || !second) return [];
-        const x1 = first.left + first.width / 2 - bounds.left;
-        const y1 = first.top + first.height / 2 - bounds.top;
-        const x2 = second.left + second.width / 2 - bounds.left;
-        const y2 = second.top + second.height / 2 - bounds.top;
-        const dx = x2 - x1;
-        const dy = y2 - y1;
-        const path = Math.abs(dx) > Math.abs(dy)
-          ? `M ${x1} ${y1} C ${x1 + dx / 3} ${y1 - 20}, ${x2 - dx / 3} ${y2 + 20}, ${x2} ${y2}`
-          : `M ${x1} ${y1} C ${x1 - 20} ${y1 + dy / 3}, ${x2 + 20} ${y2 - dy / 3}, ${x2} ${y2}`;
-        return [{ key: `${keyOf(child)}>${keyOf(parent)}`, path }];
+        return [{ key: `${keyOf(child)}>${keyOf(parent)}`, childKey: keyOf(child), child: first, parent: second }];
       });
-      setLines(next);
+      setLines(relationshipLines(relations, list.getBoundingClientRect(), bounds));
     };
     const frame = requestAnimationFrame(update);
     const observer = new ResizeObserver(update);
@@ -286,7 +280,7 @@ export default function RelationshipsBoard({ householdId, members, households, d
       {people.length === 0 ? (members.length === 0 && <p className={styles.empty}>У господарстві поки немає записаних людей.</p>) : (
         <div className={styles.board} ref={boardRef}>
           <svg className={styles.lines} aria-hidden="true">
-            {lines.map((line) => <path key={line.key} d={line.path} />)}
+            {lines.map((line) => <path key={line.key} d={line.path} strokeWidth={line.width} />)}
           </svg>
           <ul className={styles.list}>
             {people.map((person) => (

@@ -1,10 +1,12 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { useSession } from 'next-auth/react';
+import MembersPanel, { Member } from './MembersPanel';
 import styles from './page.module.scss';
 
 type Household = {
+  householdMembers?: Member[];
   _id: string;
   account: string;
   year: number;
@@ -17,6 +19,12 @@ const Household = () => {
   const { status } = useSession();
   const [households, setHouseholds] = useState<Household[]>([]);
   const [isLoading, setIsLoading] = useState(false);
+  const [openId, setOpenId] = useState<string | null>(null);
+
+  const updateMembers = (id: string, members: Member[]) =>
+    setHouseholds((current) =>
+      current.map((item) => (item._id === id ? { ...item, householdMembers: members } : item)),
+    );
 
   useEffect(() => {
     if (status !== 'authenticated') return;
@@ -58,23 +66,50 @@ const Household = () => {
                     <th>Загальна площа</th>
                     <th>Житлова площа</th>
                     <th>Кімнат</th>
+                    <th>Мешканці</th>
                   </tr>
                 </thead>
                 <tbody>
                   {households.length === 0 ? (
                     <tr>
-                      <td colSpan={5}>Поки немає господарств.</td>
+                      <td colSpan={6}>Поки немає господарств.</td>
                     </tr>
                   ) : (
-                    households.map((household) => (
-                      <tr key={household._id}>
-                        <td>{household.account}</td>
-                        <td>{household.year}</td>
-                        <td>{household.totalArea}</td>
-                        <td>{household.livinSpace ?? '-'}</td>
-                        <td>{household.numberOfRooms ?? '-'}</td>
-                      </tr>
-                    ))
+                    households.map((household) => {
+                      const members = household.householdMembers ?? [];
+                      const isOpen = openId === household._id;
+                      return (
+                        <Fragment key={household._id}>
+                          <tr>
+                            <td>{household.account}</td>
+                            <td>{household.year}</td>
+                            <td>{household.totalArea}</td>
+                            <td>{household.livinSpace ?? '-'}</td>
+                            <td>{household.numberOfRooms ?? '-'}</td>
+                            <td>
+                              <button
+                                type="button"
+                                className={styles.membersButton}
+                                onClick={() => setOpenId(isOpen ? null : household._id)}
+                              >
+                                Люди ({members.length})
+                              </button>
+                            </td>
+                          </tr>
+                          {isOpen && (
+                            <tr>
+                              <td colSpan={6} className={styles.membersCell}>
+                                <MembersPanel
+                                  householdId={household._id}
+                                  members={members}
+                                  onChange={(updated) => updateMembers(household._id, updated)}
+                                />
+                              </td>
+                            </tr>
+                          )}
+                        </Fragment>
+                      );
+                    })
                   )}
                 </tbody>
               </table>

@@ -7,7 +7,8 @@ const membersSchema = new Schema({
     fatherName: { type: String, required: true },
     birthday: { type: Date, required: true },
     dateOfRegistration: { type: Date, required: true },
-    dateOfDischarge: { type: Date, required: true }
+    dateOfDischarge: { type: Date },
+    isOwner: { type: Boolean, default: false }
 });
 
 const groundSchema = new Schema({
@@ -84,6 +85,6 @@ objectSchema.pre('findOneAndUpdate', runValidateAtupdate);
 objectSchema.post('findOneAndUpdate', handlleSaveError);
 objectSchema.post('save', handlleSaveError);
 
-const Object =
+const HouseholdObject =
   mongoose.models.Object || mongoose.model("Object", objectSchema);
-export default Object;
+export default HouseholdObject;

@@ -43,6 +43,24 @@
   }
 }
 
+.membersButton {
+  padding: 6px 14px;
+  border: 1px solid var(--accent-color);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-color);
+  white-space: nowrap;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--secondary-bg-color);
+  }
+}
+
+.membersCell {
+  padding: 0 !important;
+}
+
 .blockButton {
   width: 100%;
   min-height: 48px;

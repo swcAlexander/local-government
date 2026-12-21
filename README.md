@@ -16,6 +16,24 @@ bun dev
 
 Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
 
+## Погосподарська книга
+
+Авторизований користувач може переглядати власні господарства та додавати,
+редагувати й видаляти записи про їхніх мешканців. У записі зазначаються ПІБ,
+дати народження та реєстрації, необов'язкова дата зняття з реєстрації і
+позначка власника. При призначенні нового власника попередня позначка
+знімається. Дата зняття, яка вже настала, позначається в списку; майбутня
+дата відображається як заплановане зняття.
+
+Маршрути `GET` і `PUT /api/objects/[id]` та
+`POST /api/objects/[id]/members`, `PUT` і
+`DELETE /api/objects/[id]/members/[memberId]` потребують авторизації та
+працюють лише з господарством поточного користувача. `PUT /api/objects/[id]`
+не дозволяє змінювати власника облікового запису господарства.
+
+Ізольовані перевірки цих маршрутів без підключення до БД:
+`node --test tests/household-routes.test.cjs`.
+
 You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.

@@ -46,6 +46,11 @@ const objectRoutes = load('src/app/api/objects/[id]/route.ts', dependencies);
 const objectCollectionRoutes = load('src/app/api/objects/route.ts', dependencies);
 const memberRoutes = load('src/app/api/objects/[id]/members/[memberId]/route.ts', dependencies);
 const { compareHouseholds } = load('src/app/pages/household/household.ts', {});
+const statistics = load('src/libs/householdStatistics.ts', {});
+const statisticsRoute = load('src/app/api/objects/statistics/route.ts', {
+  ...dependencies,
+  '@/libs/householdStatistics': statistics,
+});
 
 function reset() {
   userId = ownerId;
@@ -97,6 +102,90 @@ test('сортування враховує тільки числову част
     '0001-9', '0001-1', '0002-1', '0009-1', '0010-1', '10',
     '10000000000000000000-1', '10000000000000000001-1', 'старий запис',
   ]);
+});
+
+test('статистика враховує дати, фільтри та точну суму землі без оренди', () => {
+  const person = (surname, birthday, dateOfRegistration, dateOfDischarge) => ({
+    surname, name: 'Іван', fatherName: 'Іванович', birthday, dateOfRegistration, dateOfDischarge,
+  });
+  const ground = {
+    residentialBuildingMaintenance: 0.1001, personalFarm: 0.2002,
+    shareOfArableLand: 0.3003, shareOfHayfield: 0.4004,
+    rentOfArableLand: 10.1, rentOfHayfield: 20.2,
+    useingOfArableLand: 0.5005, useingOfHayfield: 0.6006,
+  };
+  const households = [{
+    account: '1', address: { settlement: ' Луцьк ', street: 'Волі', houseNumber: '1' }, ground,
+    householdMembers: [
+      person('Рівно80', '1946-10-15', '2000-01-01'),
+      person('Ще79', '1946-10-16', '2000-01-01'),
+      person('Знятий', '1940-01-01', '2000-01-01', '2026-10-15'),
+      person('БудеЗнятий', '1940-01-01', '2000-01-01', '2026-10-16'),
+      person('Рівно18', '2008-10-15', '2008-10-15'),
+      person('Ще17', '2008-10-16', '2008-10-16'),
+      person('ЗнятаДитина', '2010-01-01', '2011-01-01', '2026-10-15'),
+      person('МайбутняРеєстрація', '1940-01-01', '2026-10-16'),
+      person('Некоректний', 'not-a-date', '2000-01-01'),
+    ],
+  }, {
+    account: '2', address: { settlement: 'ЛУЦЬК', street: '  ВОЛІ  ', houseNumber: '2' },
+    ground: { ...ground, residentialBuildingMaintenance: 0.0001 },
+  }, {
+    account: '3', address: { settlement: 'Львів', street: 'Інша' }, ground,
+  }, { account: '4', ground: {} }];
+  const result = statistics.calculateStatistics(households, { settlement: 'луцьк', street: 'волі' }, '2026-10-15');
+  assert.equal(result.householdCount, 2);
+  assert.equal(result.registeredCount, 5);
+  assert.equal(result.childrenCount, 1);
+  assert.deepEqual(result.age80Plus.map((item) => item.name), ['БудеЗнятий Іван Іванович', 'Рівно80 Іван Іванович']);
+  assert.equal(result.invalidPeople, 1);
+  assert.equal(result.missingSettlementCount, 1);
+  assert.equal(result.missingStreetCount, 0);
+  assert.equal(result.land.residentialBuildingMaintenance, 0.1002);
+  assert.equal(result.land.rentOfArableLand, 20.2);
+  assert.equal(result.land.totalWithoutRent, 4.1042);
+  assert.deepEqual(result.settlements, ['Луцьк', 'Львів']);
+  assert.deepEqual(result.streets, ['Волі']);
+  const all = statistics.calculateStatistics(households, { settlement: '', street: '' }, '2026-10-15');
+  assert.equal(all.householdCount, 4);
+  assert.equal(all.missingSettlementCount, 1);
+  assert.equal(all.missingStreetCount, 1);
+  assert.equal(all.missingLandValues, 8);
+});
+
+test('статистика використовує київську дату і повідомляє про некоректну площу', () => {
+  assert.equal(statistics.kyivToday(new Date('2026-12-31T23:30:00Z')), '2027-01-01');
+  assert.throws(
+    () => statistics.calculateStatistics([{ account: '1', ground: { personalFarm: 0.00001 } }], { settlement: '', street: '' }, '2026-10-15'),
+    statistics.StatisticsDataError,
+  );
+  assert.throws(
+    () => statistics.calculateStatistics([{ account: '1', ground: { personalFarm: -1 } }], { settlement: '', street: '' }, '2026-10-15'),
+    statistics.StatisticsDataError,
+  );
+});
+
+test('маршрут статистики вимагає авторизацію та запитує лише власні господарства', async () => {
+  reset();
+  Household.find = (filter) => {
+    calls.push(filter);
+    return { select: () => ({ lean: async () => filter.owner === ownerId ? [household.toObject()] : [] }) };
+  };
+  const req = new Request('http://localhost/api/objects/statistics');
+  userId = null;
+  assert.equal((await statisticsRoute.GET(req)).status, 401);
+  assert.equal(calls.length, 0);
+  userId = ownerId;
+  const result = await statisticsRoute.GET(req);
+  assert.equal(result.status, 200);
+  assert.equal(result.body.data.householdCount, 1);
+  assert.deepEqual(calls.at(-1), { owner: ownerId });
+  household.ground.personalFarm = 0.00001;
+  const invalid = await statisticsRoute.GET(req);
+  assert.equal(invalid.status, 422);
+  assert.match(invalid.body.error, /Некоректна площа землі/);
+  userId = otherId;
+  assert.equal((await statisticsRoute.GET(req)).body.data.householdCount, 0);
 });
 
 test('господарство доступне лише авторизованому власнику облікового запису', async () => {

@@ -1,0 +1,160 @@
+.main {
+  width: 100%;
+  max-width: 1200px;
+  min-height: calc(100dvh - 64px);
+  margin: 0 auto;
+  padding: 24px 16px;
+
+  h1 {
+    margin: 16px 0 8px;
+    font-size: clamp(1.5rem, 5vw, 2.25rem);
+  }
+}
+
+.back {
+  color: var(--text-color);
+  text-decoration: underline;
+}
+
+.intro,
+.asOf,
+.note {
+  line-height: 1.5;
+}
+
+.intro,
+.note {
+  opacity: 0.8;
+}
+
+.filters {
+  display: grid;
+  gap: 12px;
+  margin: 24px 0;
+  padding: 16px;
+  border: 1px solid var(--secondary-bg-color);
+  border-radius: 10px;
+
+  label {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  select,
+  button {
+    width: 100%;
+    min-height: 44px;
+    padding: 10px 12px;
+    border: 1px solid var(--accent-border-color);
+    border-radius: 6px;
+    background: var(--bg-color);
+    color: var(--text-color);
+
+    &:disabled {
+      opacity: 0.6;
+      cursor: default;
+    }
+  }
+
+  button {
+    cursor: pointer;
+  }
+}
+
+.section {
+  margin-top: 24px;
+
+  h2 {
+    margin-bottom: 12px;
+    font-size: 1.25rem;
+  }
+}
+
+.cards,
+.landGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 12px;
+}
+
+.card,
+.landItem,
+.total {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--secondary-bg-color);
+  border-radius: 10px;
+}
+
+.card {
+  flex-direction: column;
+  border-left: 4px solid var(--accent-color);
+
+  strong {
+    font-size: 1.5rem;
+  }
+}
+
+.total {
+  margin-top: 12px;
+  border-color: var(--accent-color);
+  flex-wrap: wrap;
+}
+
+.note {
+  margin-top: 10px;
+  font-size: 0.875rem;
+}
+
+.notice {
+  margin-top: 16px;
+  padding: 16px;
+  border: 1px solid var(--accent-color);
+  border-radius: 10px;
+
+  ul {
+    margin: 8px 0 0 20px;
+    list-style: disc;
+  }
+}
+
+.error {
+  color: #b42318;
+}
+
+.tableWrap {
+  overflow-x: auto;
+  border: 1px solid var(--secondary-bg-color);
+
+  table {
+    width: 100%;
+    min-width: 600px;
+    border-collapse: collapse;
+  }
+
+  th,
+  td {
+    padding: 12px;
+    border-bottom: 1px solid var(--secondary-bg-color);
+    text-align: left;
+  }
+
+  th {
+    background: var(--secondary-bg-color);
+  }
+}
+
+@media screen and (min-width: 768px) {
+  .main {
+    min-height: calc(100dvh - 120px);
+    padding: 30px 16px;
+  }
+
+  .filters {
+    grid-template-columns: 1fr 1fr auto;
+    align-items: end;
+  }
+}

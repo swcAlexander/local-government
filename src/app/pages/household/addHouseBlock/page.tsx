@@ -77,14 +77,14 @@ const AddHouseBlock = () => {
         </label>
 
         <h2>Земля</h2>
-        <input name="residentialBuildingMaintenance" type="number" min="0" step="0.01" placeholder="ОЖБ" />
-        <input name="personalFarm" type="number" min="0" step="0.01" placeholder="ОСГ" />
-        <input name="shareOfArableLand" type="number" min="0" step="0.01" placeholder="Пай рілля" />
-        <input name="shareOfHayfield" type="number" min="0" step="0.01" placeholder="Пай сінокіс" />
-        <input name="rentOfArableLand" type="number" min="0" step="0.01" placeholder="Оренда рілля" />
-        <input name="rentOfHayfield" type="number" min="0" step="0.01" placeholder="Оренда сінокіс" />
-        <input name="useingOfArableLand" type="number" min="0" step="0.01" placeholder="Користування рілля" />
-        <input name="useingOfHayfield" type="number" min="0" step="0.01" placeholder="Користування сінокіс" />
+        <input name="residentialBuildingMaintenance" type="number" min="0" step="0.0001" placeholder="ОЖБ" />
+        <input name="personalFarm" type="number" min="0" step="0.0001" placeholder="ОСГ" />
+        <input name="shareOfArableLand" type="number" min="0" step="0.0001" placeholder="Пай рілля" />
+        <input name="shareOfHayfield" type="number" min="0" step="0.0001" placeholder="Пай сінокіс" />
+        <input name="rentOfArableLand" type="number" min="0" step="0.0001" placeholder="Оренда рілля" />
+        <input name="rentOfHayfield" type="number" min="0" step="0.0001" placeholder="Оренда сінокіс" />
+        <input name="useingOfArableLand" type="number" min="0" step="0.0001" placeholder="Користування рілля" />
+        <input name="useingOfHayfield" type="number" min="0" step="0.0001" placeholder="Користування сінокіс" />
 
         {error && <p className={styles.error}>{error}</p>}
         <button type="submit" disabled={isSubmitting}>

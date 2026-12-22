@@ -1,6 +1,7 @@
 import * as XLSX from 'xlsx';
+import type { SpreadsheetData } from './compareData';
 
-export const readXlsxFile = async (file: File, sheetIndex: number): Promise<unknown[][]> => {
+export const readXlsxFile = async (file: File, sheetIndex: number): Promise<SpreadsheetData> => {
   let workbook: XLSX.WorkBook;
   try {
     const buffer = await file.arrayBuffer();
@@ -17,8 +18,11 @@ export const readXlsxFile = async (file: File, sheetIndex: number): Promise<unkn
     throw new Error(`Аркуш ${sheetIndex + 1} не знайдено у файлі «${file.name}» (аркушів: ${workbook.SheetNames.length}).`);
   }
   const sheet = workbook.Sheets[workbook.SheetNames[sheetIndex]];
-  if (!sheet['!ref']) return [];
+  if (!sheet['!ref']) return { rows: [], columnCount: 0 };
   const range = XLSX.utils.decode_range(sheet['!ref']);
   range.s.c = 0;
-  return XLSX.utils.sheet_to_json<unknown[]>(sheet, { header: 1, range });
+  return {
+    rows: XLSX.utils.sheet_to_json<unknown[]>(sheet, { header: 1, range }),
+    columnCount: range.e.c + 1,
+  };
 };

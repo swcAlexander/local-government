@@ -27,7 +27,11 @@ function workbookFile(sheet) {
   return new File([XLSX.write(workbook, { bookType: 'xlsx', type: 'buffer' })], 'input.xlsx');
 }
 
-test('matches numeric codes, skips headers, preserves duplicates and uses selected phone column', () => {
+function table(rows, columnCount = rows.reduce((width, row) => Math.max(width, row.length), 0)) {
+  return { rows, columnCount };
+}
+
+test('matches numeric codes and preserves first-file rows without adding columns', () => {
   const first = [
     ['name', 'code', 'other'],
     ['one', '00123'],
@@ -37,33 +41,32 @@ test('matches numeric codes, skips headers, preserves duplicates and uses select
     ['zero', 0],
   ];
   const second = [
-    ['code', 'default phone', 'chosen phone'],
-    [123, 'default', 'chosen 1'],
-    ['123.0', 'default 2', 'chosen 2'],
-    ['9007199254740993', 'default 3', 'chosen 3'],
-    ['9007199254740992', 'wrong', 'wrong'],
-    ['', 'empty', 'empty'],
+    ['code', 'other'],
+    [123, 'second file 1'],
+    ['123.0', 'second file 2'],
+    ['9007199254740993', 'second file 3'],
+    ['9007199254740992', 'wrong'],
+    ['', 'empty'],
   ];
-  const result = compareData(first, second, 1, 0, 2);
+  const result = compareData(table(first), table(second), 1, 0);
   assert.deepEqual(result.rows, [
-    ['name', 'code', 'other', 'Phone'],
-    ['one', '00123', , 'chosen 1'],
-    ['one', '00123', , 'chosen 2'],
-    ['large', '9007199254740993', 'value', 'chosen 3'],
+    ['name', 'code', 'other'],
+    ['one', '00123'],
+    ['one', '00123'],
+    ['large', '9007199254740993', 'value'],
   ]);
   assert.equal(result.skippedFirst, 2);
   assert.equal(result.skippedSecond, 1);
-  assert.equal(compareData(first, second, 1, 0).rows[1][3], 'default');
 });
 
 test('rejects unsafe numeric codes and invalid or missing columns', () => {
   assert.throws(
-    () => compareData([['code'], [9007199254740992]], [['code', 'phone'], ['1', 'x']], 0, 0),
+    () => compareData(table([['code'], [9007199254740992]]), table([['code'], ['1']]), 0, 0),
     /безпечну точність/,
   );
-  assert.throws(() => compareData([['code']], [['code', 'phone']], -1, 0), /додатними/);
-  assert.throws(() => compareData([['code']], [['code']], 0, 0), /колонок/);
-  assert.throws(() => compareData([], [['code', 'phone']], 0, 0), /порожній/);
+  assert.throws(() => compareData(table([['code']]), table([['code']]), -1, 0), /додатними/);
+  assert.throws(() => compareData(table([['code']]), table([['code']]), 0, 1), /колонка з кодом відсутня/i);
+  assert.throws(() => compareData(table([]), table([['code']]), 0, 0), /порожній/);
 });
 
 test('reads actual Excel column positions and rejects nonexistent sheets', async () => {
@@ -76,13 +79,30 @@ test('reads actual Excel column positions and rejects nonexistent sheets', async
   };
   const file = workbookFile(sheet);
   const rows = await readXlsxFile(file, 0);
-  assert.equal(rows[0][1], 'name');
-  assert.equal(rows[1][3], 123);
+  assert.equal(rows.rows[0][1], 'name');
+  assert.equal(rows.rows[1][3], 123);
+  assert.equal(rows.columnCount, 4);
   await assert.rejects(readXlsxFile(file, 1), /Аркуш 2 не знайдено/);
 });
 
+test('compares codes without requiring another column in the second file', async () => {
+  const first = table([['name', 'code'], ['record', '00123']]);
+  const sheet = {
+    D1: { t: 's', v: 'code' },
+    D2: { t: 'n', v: 123 },
+    '!ref': 'A1:E2',
+  };
+  const second = await readXlsxFile(workbookFile(sheet), 0);
+  assert.equal(second.columnCount, 5);
+  assert.equal(second.rows[1].length, 4);
+
+  const result = compareData(first, second, 1, 3);
+  assert.deepEqual(result.rows, [['name', 'code'], ['record', '00123']]);
+  assert.deepEqual(compareData(first, { ...second, columnCount: 4 }, 1, 3).rows, result.rows);
+});
+
 test('creates a readable XLSX result with values in the correct columns', async () => {
-  const rows = [['name', 'code', 'Phone'], ['record', 42, '012345']];
+  const rows = [['name', 'code', 'other'], ['record', 42, 'value']];
   const blob = createXlsxFile(rows);
   const workbook = XLSX.read(await blob.arrayBuffer(), { type: 'array' });
   assert.deepEqual(XLSX.utils.sheet_to_json(workbook.Sheets.Results, { header: 1 }), rows);

@@ -20,7 +20,6 @@ const Compare: React.FC = () => {
   const sheet2Ref = useRef<HTMLInputElement>(null);
   const column1Ref = useRef<HTMLInputElement>(null);
   const column2Ref = useRef<HTMLInputElement>(null);
-  const phoneColumnRef = useRef<HTMLInputElement>(null);
   const mounted = useRef(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -54,17 +53,11 @@ const Compare: React.FC = () => {
       const sheet2 = positiveIndex(sheet2Ref.current?.value ?? '', 'Аркуш другого файлу');
       const column1 = positiveIndex(column1Ref.current?.value ?? '', 'Колонка коду першого файлу');
       const column2 = positiveIndex(column2Ref.current?.value ?? '', 'Колонка коду другого файлу');
-      if (phoneColumnRef.current?.validity.badInput) {
-        throw new Error('Колонка телефону: введіть додатне ціле число або залиште поле порожнім.');
-      }
-      const phoneValue = phoneColumnRef.current?.value.trim() ?? '';
-      const phoneColumn = phoneValue ? positiveIndex(phoneValue, 'Колонка телефону') : column2 + 1;
-
       const [data1, data2] = await Promise.all([
         readXlsxFile(file1, sheet1),
         readXlsxFile(file2, sheet2),
       ]);
-      const result = compareData(data1, data2, column1, column2, phoneColumn);
+      const result = compareData(data1, data2, column1, column2);
       const blob = createXlsxFile(result.rows);
       if (!mounted.current) return;
 
@@ -98,7 +91,7 @@ const Compare: React.FC = () => {
     <form onSubmit={compareForm} onChange={clearResult} className={styles.compareForm} noValidate>
       <h2>Порівняння Excel</h2>
       <p>Файли XLSX обробляються у браузері та не надсилаються на сервер.</p>
-      <p>Перший рядок кожної таблиці — заголовок. Результат містить лише збіги й телефон із другого файлу. Коди порівнюються як числа; початкові нулі ігноруються.</p>
+      <p>Перший рядок кожної таблиці — заголовок. Результат містить рядки першого файлу зі збігами. Коди порівнюються як числа; початкові нулі ігноруються.</p>
       <fieldset disabled={busy}>
         <section aria-labelledby="compare-first-heading">
           <h3 id="compare-first-heading">Перший файл</h3>
@@ -118,9 +111,6 @@ const Compare: React.FC = () => {
           <input type="number" id="compare-sheet2" ref={sheet2Ref} min="1" step="1" defaultValue="1" />
           <label htmlFor="compare-column2">Номер колонки з кодом</label>
           <input type="number" id="compare-column2" ref={column2Ref} min="1" step="1" defaultValue="4" />
-          <label htmlFor="compare-phone-column">Номер колонки з телефоном (необов’язково)</label>
-          <input type="number" id="compare-phone-column" ref={phoneColumnRef} min="1" step="1" placeholder="Наступна після колонки з кодом" aria-describedby="compare-phone-hint" />
-          <p id="compare-phone-hint">Укажіть номер колонки, щоб вибрати її замість наступної після коду. A = 1, B = 2 і так далі.</p>
         </section>
 
         <button type="submit">{busy ? 'Порівняння…' : 'Порівняти файли'}</button>

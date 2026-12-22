@@ -9,6 +9,37 @@
   color: var(--text-color);
 }
 
+.pointControls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 0;
+
+  p {
+    width: 100%;
+  }
+
+  button {
+    min-height: 44px;
+    padding: 8px 16px;
+    border: 1px solid var(--accent-color);
+    border-radius: 8px;
+    background: transparent;
+    color: var(--text-color);
+    cursor: pointer;
+
+    &:hover:not(:disabled) {
+      background: var(--secondary-bg-color);
+    }
+
+    &:disabled {
+      opacity: 0.6;
+      cursor: default;
+    }
+  }
+}
+
 @media screen and (min-width: 768px) {
   .map {
     height: 67vh;

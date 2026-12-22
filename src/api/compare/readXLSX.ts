@@ -1,29 +1,24 @@
-/* Функція для читання завантажених файлів */
-import * as XLSX from "xlsx";
+import * as XLSX from 'xlsx';
 
-export const readXlsxFile = (file: File, sheetIndex: number): Promise<any[][]> => {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-
-    reader.onload = (e) => {
-      try {
-        const workbook = XLSX.read(new Uint8Array(e.target?.result as ArrayBuffer), { type: "array" });
-        const sheetNames = workbook.SheetNames;
-
-        if (sheetIndex < 0 || sheetIndex >= sheetNames.length) {
-          alert(`Sheet ${sheetIndex + 1} не знайдено у ${file.name}`);
-          return resolve([]);
-        }
-
-        const sheet = workbook.Sheets[sheetNames[sheetIndex]];
-        const data = XLSX.utils.sheet_to_json<any[][]>(sheet, { header: 1 });
-        resolve(data);
-      } catch (error) {
-        reject(`Помилка читання файлу: ${error}`);
-      }
-    };
-
-    reader.onerror = () => reject("Помилка при читанні файлу.");
-    reader.readAsArrayBuffer(file);
-  });
+export const readXlsxFile = async (file: File, sheetIndex: number): Promise<unknown[][]> => {
+  let workbook: XLSX.WorkBook;
+  try {
+    const buffer = await file.arrayBuffer();
+    const bytes = new Uint8Array(buffer);
+    if (bytes.length < 4 || bytes[0] !== 0x50 || bytes[1] !== 0x4b || bytes[2] !== 0x03 || bytes[3] !== 0x04) {
+      throw new Error('Not an XLSX archive');
+    }
+    workbook = XLSX.read(buffer, { type: 'array' });
+  } catch (error) {
+    console.error('Excel file read failed:', error);
+    throw new Error(`Не вдалося прочитати «${file.name}». Оберіть коректний файл XLSX.`);
+  }
+  if (!Number.isInteger(sheetIndex) || sheetIndex < 0 || sheetIndex >= workbook.SheetNames.length) {
+    throw new Error(`Аркуш ${sheetIndex + 1} не знайдено у файлі «${file.name}» (аркушів: ${workbook.SheetNames.length}).`);
+  }
+  const sheet = workbook.Sheets[workbook.SheetNames[sheetIndex]];
+  if (!sheet['!ref']) return [];
+  const range = XLSX.utils.decode_range(sheet['!ref']);
+  range.s.c = 0;
+  return XLSX.utils.sheet_to_json<unknown[]>(sheet, { header: 1, range });
 };

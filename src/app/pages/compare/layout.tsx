@@ -1,8 +1,8 @@
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: 'Порівняння EXEL файлів',
-  description: 'Застосунок для порівняння EXEL файлів Куликовичі',
+  title: 'Порівняння файлів Excel',
+  description: 'Застосунок для порівняння файлів Excel Куликовичі',
 };
 
 export default function CompareLayout({

@@ -1,8 +1,8 @@
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: 'Робота з PDF та EXEL',
-  description: 'Засоби для роботи з PDF та EXEL Куликовичі',
+  title: 'Робота з PDF та Excel',
+  description: 'Засоби для роботи з PDF та Excel Куликовичі',
 };
 
 export default function ToolsLayout({

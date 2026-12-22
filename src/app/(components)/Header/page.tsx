@@ -355,18 +355,18 @@ const Header: React.FC = () => {
             </a>
           </li>
           <li className={styles.nav_list__item}>
-            <a className={styles.nav_list__link} href="/pages/tools" onClick={() => setIsMenuOpen(false)}>
-              Excel & PDF Tools
+            <a className={styles.nav_list__link} href="/pages/household" onClick={() => setIsMenuOpen(false)}>
+              Погосподарська книга
             </a>
           </li>
           <li className={styles.nav_list__item}>
-            <a className={styles.nav_list__link} href="/pages/household" onClick={() => setIsMenuOpen(false)}>
-              E-Household Book
+            <a className={styles.nav_list__link} href="/pages/tools" onClick={() => setIsMenuOpen(false)}>
+              Засоби роботи зExcel & PDF 
             </a>
           </li>
           <li className={styles.nav_list__item}>
             <a className={styles.nav_list__link} href="/pages/about" onClick={() => setIsMenuOpen(false)}>
-              About
+              Про нас
             </a>
           </li>
         </ul>

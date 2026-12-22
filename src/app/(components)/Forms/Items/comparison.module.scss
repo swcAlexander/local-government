@@ -1,103 +1,85 @@
+@use './fileInput' as fileInput;
+
 .compareForm {
   width: 100%;
-  max-width: 600px;
-  margin: 16px auto;
-  padding: 16px;
-  border-top: 2px solid var(--accent-color);
-  border-bottom: 2px solid var(--accent-color);
-  box-shadow: 0 0 10px rgba(0, 0, 0, 0.3);
-  font-family: 'Courier New', Courier, monospace;
+  max-width: 700px;
+  margin: 32px auto 0;
+  padding: 24px;
+  border-radius: 16px;
+  background: var(--secondary-bg-color);
+  color: var(--text-color);
 
   h2 {
-    margin-bottom: 16px;
-    font-size: clamp(1.25rem, 5vw, 1.75rem);
+    margin-bottom: 12px;
+    font-size: 1.4rem;
+  }
+
+  h3 {
+    margin-top: 24px;
+    font-size: 1.1rem;
+  }
+
+  p {
+    margin: 10px 0;
+    line-height: 1.5;
+  }
+
+  fieldset {
+    min-width: 0;
+    border: 0;
   }
 
   label {
     display: block;
-    margin-bottom: 8px;
-    font-size: 1rem;
+    margin: 16px 0 8px;
+    font-weight: 700;
   }
 
-  input[type='file'],
-  input[type='number'] {
-    display: block;
+  input {
     width: 100%;
     min-height: 44px;
-    margin-top: 4px;
     padding: 8px;
-    border: 1px solid var(--accent-border-color);
-    border-radius: 4px;
+    border: 1px solid var(--text-color);
+    border-radius: 6px;
     background: var(--bg-color);
     color: var(--text-color);
-    font-size: 16px;
   }
 
-  button[type='submit'] {
-    width: 100%;
+  @include fileInput.file-input;
+
+  button {
     min-height: 48px;
-    display: block;
-    margin: 16px auto 0;
+    margin-top: 20px;
     padding: 12px 20px;
     border: 0;
-    border-radius: 6px;
-    background: var(--accent-border-color);
+    border-radius: 8px;
+    background: var(--accent-color);
     color: #fff;
-    font-size: 1rem;
+    font-weight: 700;
     cursor: pointer;
   }
-}
 
-.tooltip {
-  position: relative;
-  width: 100%;
-  margin-bottom: 16px;
-}
+  button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
 
-.tooltiptext {
-  display: none;
-  width: min(250px, calc(100vw - 32px));
-  position: absolute;
-  bottom: 100%;
-  left: 50%;
-  z-index: 4;
-  transform: translateX(-50%);
-  padding: 8px;
-  border-radius: 6px;
-  background: var(--accent-border-color);
-  color: #fff;
-  text-align: center;
-  font-size: 0.875rem;
-}
+  a {
+    color: var(--text-color);
+    text-decoration: underline;
+    font-weight: 700;
+  }
 
-.tooltip:hover .tooltiptext,
-.tooltip:focus-within .tooltiptext {
-  display: block;
-}
-
-.custom_upload {
-  margin-top: 20px;
-  font-weight: bold;
-}
-
-@media (hover: none) {
-  .tooltiptext {
-    display: none;
+  button:focus-visible,
+  input:focus-visible,
+  a:focus-visible {
+    outline: 3px solid var(--text-color);
+    outline-offset: 3px;
   }
 }
 
-@media screen and (min-width: 768px) {
-  .compareForm {
-    margin: 20px auto;
-    padding: 20px;
-  }
-
-  .compareForm input[type='file'],
-  .compareForm input[type='number'] {
-    max-width: 50%;
-  }
-
-  .compareForm button[type='submit'] {
-    width: auto;
-  }
+.error {
+  padding: 12px;
+  border-left: 4px solid #d27b32;
+  background: var(--bg-color);
 }

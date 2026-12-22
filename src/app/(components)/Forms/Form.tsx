@@ -21,7 +21,7 @@ const Form: React.FC<FormProps> = ({ tools }) => {
       return <ConvertingPDF />;
     case 'Конвертація JPEG в PDF':
       return <ConvertingJPEG />;
-    case 'Порівняння EXEL':
+    case 'Порівняння Excel':
       return <Compare />;
     default:
       return null;

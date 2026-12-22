@@ -1,11 +1,9 @@
-import * as XLSX from "xlsx";
-import { s2ab } from "@/api/compare/s2ab";
+import * as XLSX from 'xlsx';
 
-export const createXlsxFile = (data: any[][]): Blob => {
-  const newWorkbook = XLSX.utils.book_new();
-  const newSheet = XLSX.utils.aoa_to_sheet(data);
-  XLSX.utils.book_append_sheet(newWorkbook, newSheet, "Results");
-
-  const wbout = XLSX.write(newWorkbook, { bookType: "xlsx", type: "binary" });
-  return new Blob([s2ab(wbout)], { type: "application/octet-stream" });
+export const createXlsxFile = (data: unknown[][]): Blob => {
+  const workbook = XLSX.utils.book_new();
+  const sheet = XLSX.utils.aoa_to_sheet(data);
+  XLSX.utils.book_append_sheet(workbook, sheet, 'Results');
+  const output = XLSX.write(workbook, { bookType: 'xlsx', type: 'array' });
+  return new Blob([output], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
 };

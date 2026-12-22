@@ -1,0 +1,118 @@
+@use './fileInput' as fileInput;
+
+.form {
+  max-width: 700px;
+  margin: 32px auto 0;
+  padding: 24px;
+  border-radius: 16px;
+  background: var(--secondary-bg-color);
+  color: var(--text-color);
+
+  h2 {
+    margin-bottom: 12px;
+    font-size: 1.4rem;
+  }
+
+  p {
+    margin: 10px 0;
+    line-height: 1.5;
+  }
+
+  fieldset {
+    min-width: 0;
+    margin-top: 20px;
+    border: 0;
+  }
+
+  label {
+    display: block;
+    margin: 18px 0 8px;
+    font-weight: 700;
+  }
+
+  input,
+  select {
+    width: 100%;
+    min-height: 44px;
+    padding: 8px;
+    border: 1px solid var(--text-color);
+    border-radius: 6px;
+    background: var(--bg-color);
+    color: var(--text-color);
+  }
+
+  @include fileInput.file-input;
+
+  button {
+    cursor: pointer;
+  }
+
+  a {
+    color: var(--text-color);
+    text-decoration: underline;
+    font-weight: 700;
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  select:focus-visible {
+    outline: 3px solid var(--text-color);
+    outline-offset: 3px;
+  }
+
+  button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+}
+
+.fileList {
+  padding-left: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--text-color);
+  }
+
+  span {
+    overflow-wrap: anywhere;
+  }
+}
+
+.orderButtons {
+  display: flex;
+  gap: 6px;
+
+  button {
+    min-width: 40px;
+    min-height: 40px;
+    border: 1px solid var(--text-color);
+    border-radius: 6px;
+    background: var(--bg-color);
+    color: var(--text-color);
+  }
+}
+
+.submit {
+  min-height: 48px;
+  margin-top: 20px;
+  padding: 12px 20px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--accent-color);
+  color: #fff;
+  font-weight: 700;
+}
+
+.warning,
+.error {
+  padding: 12px;
+  border-left: 4px solid #d27b32;
+  background: var(--bg-color);
+}

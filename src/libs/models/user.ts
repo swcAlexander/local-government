@@ -22,6 +22,46 @@ const userSchema = new Schema(
     avatarURL: {
       type: String,
     },
+    fullName: {
+      type: String,
+      trim: true,
+      maxlength: 150,
+    },
+    position: {
+      type: String,
+      trim: true,
+      maxlength: 150,
+    },
+    settlement: {
+      type: String,
+      trim: true,
+      maxlength: 150,
+    },
+    organization: {
+      type: String,
+      trim: true,
+      maxlength: 150,
+    },
+    katottg: {
+      type: String,
+      trim: true,
+      maxlength: 150,
+    },
+    phone: {
+      type: String,
+      trim: true,
+      maxlength: 150,
+    },
+    edrpou: {
+      type: String,
+      trim: true,
+      maxlength: 150,
+    },
+    shortName: {
+      type: String,
+      trim: true,
+      maxlength: 150,
+    },
     token: {
       type: String,
     },
@@ -36,6 +76,18 @@ const userSchema = new Schema(
     },
     verificationToken: {
       type: String,
+    },
+    resetPasswordToken: {
+      type: String,
+      select: false,
+    },
+    resetPasswordExpires: {
+      type: Date,
+      select: false,
+    },
+    resetPasswordRequestedAt: {
+      type: Date,
+      select: false,
     },
   },
   { versionKey: false, timestamps: true }

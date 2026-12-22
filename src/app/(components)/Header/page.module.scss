@@ -127,7 +127,12 @@ $bg-color: #12496a;
   }
 
   > button,
+  > a,
   .authForm button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-decoration: none;
     min-height: 44px;
     border: 0;
     border-radius: 8px;
@@ -200,6 +205,27 @@ $bg-color: #12496a;
 .authError {
   color: #b42318;
   font-size: 0.82rem;
+}
+
+.authSuccess {
+  color: #218739;
+  font-size: 0.82rem;
+}
+
+.authMenu > .authTextButton {
+  align-self: stretch;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--secondary-bg-color);
+  background: transparent;
+  color: var(--text-color);
+  font: inherit;
+  text-align: center;
+
+  &:hover {
+    background: var(--secondary-bg-color);
+  }
 }
 
 @keyframes auth-spin {

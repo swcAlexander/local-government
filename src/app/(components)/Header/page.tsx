@@ -8,10 +8,11 @@ import styles from './page.module.scss';
 const Header: React.FC = () => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isAuthOpen, setIsAuthOpen] = useState(false);
-  const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
+  const [authMode, setAuthMode] = useState<'login' | 'register' | 'forgot'>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [authError, setAuthError] = useState('');
+  const [authSuccess, setAuthSuccess] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { data: session, status } = useSession();
   const { theme, setTheme } = useTheme();
@@ -43,9 +44,25 @@ const Header: React.FC = () => {
   const handleCredentialsSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     setAuthError('');
+    setAuthSuccess('');
     setIsSubmitting(true);
 
     try {
+      if (authMode === 'forgot') {
+        const response = await fetch('/api/auth/forgot-password', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email }),
+        });
+        const data = await response.json();
+        if (!response.ok) {
+          setAuthError(data.error || 'Не вдалося надіслати лист.');
+          return;
+        }
+        setAuthSuccess(data.message);
+        return;
+      }
+
       if (authMode === 'register') {
         const response = await fetch('/api/auth/register', {
           method: 'POST',
@@ -267,6 +284,9 @@ const Header: React.FC = () => {
             {isAuthOpen && (
               <div className={styles.authMenu}>
                 <strong>{session.user.email}</strong>
+                <a href="/pages/profile" onClick={() => setIsAuthOpen(false)}>
+                  Профіль
+                </a>
                 <button type="button" onClick={() => signOut()}>
                   Вийти
                 </button>
@@ -285,32 +305,37 @@ const Header: React.FC = () => {
             </button>
             {isAuthOpen && (
               <div className={styles.authMenu}>
-                <button
-                  type="button"
-                  className={styles.googleButton}
-                  onClick={() => signIn('google', { callbackUrl: '/' })}
-                >
-                  Увійти через Google
-                </button>
-                <div className={styles.authDivider}>
-                  <span>або</span>
-                </div>
-                <div className={styles.authTabs}>
-                  <button
-                    type="button"
-                    className={authMode === 'login' ? styles.active : ''}
-                    onClick={() => setAuthMode('login')}
-                  >
-                    Вхід
-                  </button>
-                  <button
-                    type="button"
-                    className={authMode === 'register' ? styles.active : ''}
-                    onClick={() => setAuthMode('register')}
-                  >
-                    Реєстрація
-                  </button>
-                </div>
+                {authMode !== 'forgot' && (
+                  <>
+                    <button
+                      type="button"
+                      className={styles.googleButton}
+                      onClick={() => signIn('google', { callbackUrl: '/' })}
+                    >
+                      Увійти через Google
+                    </button>
+                    <div className={styles.authDivider}>
+                      <span>або</span>
+                    </div>
+                    <div className={styles.authTabs}>
+                      <button
+                        type="button"
+                        className={authMode === 'login' ? styles.active : ''}
+                        onClick={() => setAuthMode('login')}
+                      >
+                        Вхід
+                      </button>
+                      <button
+                        type="button"
+                        className={authMode === 'register' ? styles.active : ''}
+                        onClick={() => setAuthMode('register')}
+                      >
+                        Реєстрація
+                      </button>
+                    </div>
+                  </>
+                )}
+                {authMode === 'forgot' && <strong>Відновлення пароля</strong>}
                 <form className={styles.authForm} onSubmit={handleCredentialsSubmit}>
                   <input
                     type="email"
@@ -320,24 +345,55 @@ const Header: React.FC = () => {
                     autoComplete="email"
                     required
                   />
-                  <input
-                    type="password"
-                    value={password}
-                    onChange={(event) => setPassword(event.target.value)}
-                    placeholder="Пароль"
-                    autoComplete={authMode === 'register' ? 'new-password' : 'current-password'}
-                    minLength={6}
-                    required
-                  />
+                  {authMode !== 'forgot' && (
+                    <input
+                      type="password"
+                      value={password}
+                      onChange={(event) => setPassword(event.target.value)}
+                      placeholder="Пароль"
+                      autoComplete={authMode === 'register' ? 'new-password' : 'current-password'}
+                      minLength={6}
+                      required
+                    />
+                  )}
                   {authError && <p className={styles.authError}>{authError}</p>}
+                  {authSuccess && <p className={styles.authSuccess}>{authSuccess}</p>}
                   <button type="submit" disabled={isSubmitting}>
                     {isSubmitting
                       ? 'Зачекайте...'
                       : authMode === 'register'
                         ? 'Створити акаунт'
-                        : 'Увійти'}
+                        : authMode === 'forgot'
+                          ? 'Надіслати посилання'
+                          : 'Увійти'}
                   </button>
                 </form>
+                {authMode === 'login' && (
+                  <button
+                    type="button"
+                    className={styles.authTextButton}
+                    onClick={() => {
+                      setAuthMode('forgot');
+                      setAuthError('');
+                      setAuthSuccess('');
+                    }}
+                  >
+                    Забули пароль?
+                  </button>
+                )}
+                {authMode === 'forgot' && (
+                  <button
+                    type="button"
+                    className={styles.authTextButton}
+                    onClick={() => {
+                      setAuthMode('login');
+                      setAuthError('');
+                      setAuthSuccess('');
+                    }}
+                  >
+                    Повернутися до входу
+                  </button>
+                )}
               </div>
             )}
           </>

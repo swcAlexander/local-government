@@ -3,6 +3,15 @@ import { handlleSaveError, runValidateAtupdate } from './hooks';
 
 export const validRegex =
   /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)*$/;
+const manualMapLocationSchema = new Schema(
+  {
+    latitude: { type: Number, required: true, min: -90, max: 90 },
+    longitude: { type: Number, required: true, min: -180, max: 180 },
+    katottg: { type: String, default: '' },
+    settlement: { type: String, default: '' },
+  },
+  { _id: false }
+);
 const userSchema = new Schema(
   {
     password: {
@@ -36,6 +45,10 @@ const userSchema = new Schema(
       type: String,
       trim: true,
       maxlength: 150,
+    },
+    manualMapLocation: {
+      type: manualMapLocationSchema,
+      required: false,
     },
     organization: {
       type: String,

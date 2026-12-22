@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { useSession } from 'next-auth/react';
-import type { Map as LeafletMap } from 'leaflet';
+import type { Control, LeafletMouseEvent, Map as LeafletMap } from 'leaflet';
+import type { MapPoint } from '@/libs/mapSettlement';
 import styles from './page.module.scss'
 
 const MapComponent = () => {
@@ -11,9 +12,16 @@ const MapComponent = () => {
   const viewRef = useRef<{ center: [number, number]; zoom: number } | null>(null);
   const interactedRef = useRef(false);
   const previousUserRef = useRef<string | null>(null);
+  const drawControlRef = useRef<Control | null>(null);
+  const saveControllerRef = useRef<AbortController | null>(null);
   const [measuring, setMeasuring] = useState(false);
   const [measurementPoints, setMeasurementPoints] = useState<any[]>([]);
   const [locationNotice, setLocationNotice] = useState('');
+  const [selecting, setSelecting] = useState(false);
+  const [draftPoint, setDraftPoint] = useState<MapPoint | null>(null);
+  const [savingPoint, setSavingPoint] = useState(false);
+  const [pointNotice, setPointNotice] = useState('');
+  const [drawingActive, setDrawingActive] = useState(false);
   const { data: session, status } = useSession();
 
   useEffect(() => {
@@ -66,6 +74,7 @@ const MapComponent = () => {
 
       L.Icon.Default.mergeOptions({
         iconUrl: '/marker-icon.png',
+        iconRetinaUrl: '/marker-icon.png',
         shadowUrl: '/marker-shadow.png',
       });
 
@@ -87,7 +96,10 @@ const MapComponent = () => {
           marker: {},
         },
       });
+      drawControlRef.current = drawControl;
       map.addControl(drawControl);
+      map.on('draw:drawstart draw:editstart draw:deletestart', () => setDrawingActive(true));
+      map.on('draw:drawstop draw:editstop draw:deletestop', () => setDrawingActive(false));
 
       map.on(L.Draw.Event.CREATED, (event: any) => {
         const layer = event.layer;
@@ -148,6 +160,7 @@ const MapComponent = () => {
         mapRef.current.off(); // Видаляємо всі обробники подій
         mapRef.current.remove(); // Видаляємо карту
         mapRef.current = null; // Очищаємо посилання
+        drawControlRef.current = null;
       }
     };
   }, [measuring]);
@@ -157,6 +170,12 @@ const MapComponent = () => {
     setLocationNotice('');
     const userId = status === 'authenticated' ? session?.user?.id ?? null : null;
     if (previousUserRef.current && previousUserRef.current !== userId) {
+      saveControllerRef.current?.abort();
+      saveControllerRef.current = null;
+      setSavingPoint(false);
+      setSelecting(false);
+      setDraftPoint(null);
+      setPointNotice('');
       viewRef.current = null;
       mapRef.current?.fitBounds([[44, 22], [52.5, 40.5]], { padding: [10, 10], maxZoom: 6 });
       interactedRef.current = false;
@@ -172,8 +191,12 @@ const MapComponent = () => {
         const result = await response.json();
         if (controller.signal.aborted) return;
         if (result.status === 'found') {
-          if (!interactedRef.current) {
-            mapRef.current?.setView([result.latitude, result.longitude], 13);
+          const canCenter = !interactedRef.current && Boolean(mapRef.current);
+          if (canCenter) mapRef.current?.setView([result.latitude, result.longitude], 13);
+          if (result.source === 'manual') {
+            setLocationNotice(canCenter
+              ? 'Автоматичний пошук недоступний або не дав результату. Використано резервну точку з профілю.'
+              : 'Автоматичний пошук недоступний або не дав результату. У профілі є резервна точка.');
           }
         } else if (result.status === 'invalid') {
           setLocationNotice('Перевірте КАТОТТГ-код у профілі: він має містити UA та 17 цифр.');
@@ -193,6 +216,65 @@ const MapComponent = () => {
     void loadSettlement();
     return () => controller.abort();
   }, [status, session?.user?.id]);
+
+  useEffect(() => {
+    if (!selecting || !mapRef.current) return;
+    const map = mapRef.current;
+    const drawControl = drawControlRef.current;
+    if (drawControl) map.removeControl(drawControl);
+    const selectPoint = (event: LeafletMouseEvent) => {
+      if (!savingPoint) {
+        setDraftPoint({ latitude: event.latlng.lat, longitude: event.latlng.lng });
+      }
+    };
+    map.on('click', selectPoint);
+    return () => {
+      map.off('click', selectPoint);
+      if (drawControl && mapRef.current === map) map.addControl(drawControl);
+    };
+  }, [selecting, measuring, savingPoint]);
+
+  useEffect(() => {
+    if (!selecting || !draftPoint || !mapRef.current) return;
+    const L = require('leaflet');
+    const marker = L.marker([draftPoint.latitude, draftPoint.longitude]).addTo(mapRef.current);
+    return () => marker.remove();
+  }, [selecting, draftPoint, measuring]);
+
+  useEffect(() => () => saveControllerRef.current?.abort(), []);
+
+  const saveManualPoint = async () => {
+    if (!draftPoint || savingPoint) return;
+    const controller = new AbortController();
+    saveControllerRef.current = controller;
+    setSavingPoint(true);
+    setPointNotice('');
+    try {
+      const response = await fetch('/api/map/settlement', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(draftPoint),
+        signal: controller.signal,
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        setPointNotice(data.error || 'Не вдалося зберегти резервну точку.');
+        return;
+      }
+      setSelecting(false);
+      setDraftPoint(null);
+      setPointNotice('Резервну точку збережено. Вона використовуватиметься, якщо автоматичний пошук не дасть результату.');
+    } catch (error) {
+      if (controller.signal.aborted) return;
+      console.error('Unable to save manual map point', error);
+      setPointNotice('Не вдалося зберегти резервну точку.');
+    } finally {
+      if (!controller.signal.aborted) {
+        saveControllerRef.current = null;
+        setSavingPoint(false);
+      }
+    }
+  };
 
   const toggleMeasurement = () => {
     setMeasuring((prev) => !prev);
@@ -215,6 +297,44 @@ const MapComponent = () => {
       <h1 className="hidden">OpenStreetMap</h1>
       <div id="map" className={styles.map} style={{zIndex: 1 }}></div>
       {locationNotice && <p className={styles.notice} role="status">{locationNotice}</p>}
+      {status === 'authenticated' && (
+        <div className={styles.pointControls}>
+          {!selecting ? (
+            <button type="button" disabled={drawingActive} title={drawingActive ? 'Завершіть редагування на карті.' : undefined} onClick={() => {
+              interactedRef.current = true;
+              setPointNotice('');
+              setDraftPoint(null);
+              setSelecting(true);
+            }}>
+              Вибрати резервну точку
+            </button>
+          ) : (
+            <>
+              <p>Натисніть на карту або виберіть її центр. Точка використовується лише як запасна.</p>
+              <button type="button" disabled={savingPoint} onClick={() => {
+                const center = mapRef.current?.getCenter();
+                if (center) setDraftPoint({ latitude: center.lat, longitude: center.lng });
+              }}>
+                Вибрати центр карти
+              </button>
+              {draftPoint && (
+                <p>Вибрана точка: {draftPoint.latitude.toFixed(6)}, {draftPoint.longitude.toFixed(6)}</p>
+              )}
+              <button type="button" disabled={!draftPoint || savingPoint} onClick={saveManualPoint}>
+                {savingPoint ? 'Збереження...' : 'Зберегти точку'}
+              </button>
+              <button type="button" disabled={savingPoint} onClick={() => {
+                setSelecting(false);
+                setDraftPoint(null);
+                setPointNotice('');
+              }}>
+                Скасувати
+              </button>
+            </>
+          )}
+          {pointNotice && <p role="status">{pointNotice}</p>}
+        </div>
+      )}
       <button
         id="toggle-measure"
         className="hidden"

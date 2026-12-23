@@ -1,0 +1,4 @@
+.page { max-width: 1100px; min-height: calc(100dvh - 64px); margin: auto; padding: 32px 16px; color: var(--text-color); }
+.tile { display: grid; gap: 10px; max-width: 360px; min-height: 150px; padding: 22px; border: 1px solid var(--secondary-bg-color); border-radius: 14px; background: var(--secondary-bg-color); color: inherit; text-decoration: none; }
+.tile span { font-size: 1.25rem; font-weight: 700; }
+.tile small { line-height: 1.5; }

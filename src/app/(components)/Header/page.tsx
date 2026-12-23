@@ -463,6 +463,11 @@ const Header: React.FC = () => {
             </a>
           </li>
           <li className={styles.nav_list__item}>
+            <a className={styles.nav_list__link} href="/pages/documents" onClick={() => setIsMenuOpen(false)}>
+              Документи
+            </a>
+          </li>
+          <li className={styles.nav_list__item}>
             <a className={styles.nav_list__link} href="/pages/tools" onClick={() => setIsMenuOpen(false)}>
               Засоби роботи зExcel & PDF 
             </a>

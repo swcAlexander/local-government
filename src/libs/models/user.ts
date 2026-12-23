@@ -75,6 +75,17 @@ const userSchema = new Schema(
       trim: true,
       maxlength: 150,
     },
+    actDate: { type: String, default: '' },
+    actCommunity: { type: String, trim: true, maxlength: 150, default: '' },
+    actCommissionChair: { type: String, trim: true, maxlength: 150, default: '' },
+    actCommissionChairPosition: { type: String, trim: true, maxlength: 150, default: '' },
+    actApproverName: { type: String, trim: true, maxlength: 150, default: '' },
+    actApproverPosition: { type: String, trim: true, maxlength: 150, default: '' },
+    actCommissionMembers: { type: [String], default: [] },
+    writeoffItems: {
+      type: [{ name: String, unit: String }],
+      default: [],
+    },
     token: {
       type: String,
     },

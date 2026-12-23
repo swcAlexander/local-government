@@ -21,6 +21,13 @@ const toDto = (user: {
   phone?: string;
   edrpou?: string;
   shortName?: string;
+  actDate?: string;
+  actCommunity?: string;
+  actCommissionChair?: string;
+  actCommissionChairPosition?: string;
+  actApproverName?: string;
+  actApproverPosition?: string;
+  actCommissionMembers?: string[];
   avatarURL?: string;
   password?: string;
   googleId?: string;
@@ -35,6 +42,13 @@ const toDto = (user: {
   phone: user.phone ?? '',
   edrpou: user.edrpou ?? '',
   shortName: user.shortName ?? '',
+  actDate: user.actDate ?? '',
+  actCommunity: user.actCommunity ?? '',
+  actCommissionChair: user.actCommissionChair ?? '',
+  actCommissionChairPosition: user.actCommissionChairPosition ?? '',
+  actApproverName: user.actApproverName ?? '',
+  actApproverPosition: user.actApproverPosition ?? '',
+  actCommissionMembers: user.actCommissionMembers ?? [],
   avatarURL: user.avatarURL ?? '',
   hasPassword: Boolean(user.password),
   hasGoogle: Boolean(user.googleId),

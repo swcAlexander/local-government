@@ -14,12 +14,23 @@ interface Profile {
   phone: string;
   edrpou: string;
   shortName: string;
+  actDate: string;
+  actCommunity: string;
+  actCommissionChair: string;
+  actCommissionChairPosition: string;
+  actApproverName: string;
+  actApproverPosition: string;
+  actCommissionMembers: string[];
   hasPassword: boolean;
   hasGoogle: boolean;
   twoFactorEnabled: boolean;
 }
 
 type Notice = { type: 'error' | 'success'; text: string } | null;
+type ProfileForm = Pick<Profile, 'actDate' | 'actCommunity' | 'actCommissionChair' | 'actCommissionChairPosition' | 'actApproverName' | 'actApproverPosition' | 'actCommissionMembers'> & {
+  fullName: string; position: string; settlement: string; organization: string;
+  katottg: string; phone: string; edrpou: string; shortName: string;
+};
 
 const NoticeText = ({ notice }: { notice: Notice }) =>
   notice ? (
@@ -31,9 +42,10 @@ const NoticeText = ({ notice }: { notice: Notice }) =>
 const ProfilePage = () => {
   const { data: session, status } = useSession();
   const [profile, setProfile] = useState<Profile | null>(null);
-  const [form, setForm] = useState({
+  const [form, setForm] = useState<ProfileForm>({
     fullName: '', position: '', settlement: '', organization: '',
-    katottg: '', phone: '', edrpou: '', shortName: '',
+    katottg: '', phone: '', edrpou: '', shortName: '', actDate: '', actCommunity: '',
+    actCommissionChair: '', actCommissionChairPosition: '', actApproverName: '', actApproverPosition: '', actCommissionMembers: [],
   });
   const [loadError, setLoadError] = useState('');
   const [profileNotice, setProfileNotice] = useState<Notice>(null);
@@ -63,6 +75,13 @@ const ProfilePage = () => {
           phone: body.data.phone,
           edrpou: body.data.edrpou,
           shortName: body.data.shortName,
+          actDate: body.data.actDate || '',
+          actCommunity: body.data.actCommunity || '',
+          actCommissionChair: body.data.actCommissionChair || '',
+          actCommissionChairPosition: body.data.actCommissionChairPosition || '',
+          actApproverName: body.data.actApproverName || '',
+          actApproverPosition: body.data.actApproverPosition || '',
+          actCommissionMembers: body.data.actCommissionMembers || [],
         });
       })
       .catch(() => active && setLoadError('Не вдалося завантажити профіль.'));
@@ -172,7 +191,7 @@ const ProfilePage = () => {
     );
   }
 
-  const setField = (name: keyof typeof form) => (event: React.ChangeEvent<HTMLInputElement>) =>
+  const setField = (name: Exclude<keyof typeof form, 'actCommissionMembers'>) => (event: React.ChangeEvent<HTMLInputElement>) =>
     setForm((current) => ({ ...current, [name]: event.target.value }));
 
   return (
@@ -269,6 +288,14 @@ const ProfilePage = () => {
                 placeholder="+380 ..."
               />
             </label>
+            <h2>Дані для акта списання</h2>
+            <label className={styles.field}>Назва громади в акті<input value={form.actCommunity} onChange={setField('actCommunity')} maxLength={150} /></label>
+            <label className={styles.field}>Дата акта<input type="date" value={form.actDate} onChange={setField('actDate')} /></label>
+            <label className={styles.field}>Голова комісії (ПІБ)<input value={form.actCommissionChair} onChange={setField('actCommissionChair')} maxLength={150} /></label>
+            <label className={styles.field}>Посада голови комісії<input value={form.actCommissionChairPosition} onChange={setField('actCommissionChairPosition')} maxLength={150} /></label>
+            <label className={styles.field}>Керівник, який затверджує акт (ПІБ)<input value={form.actApproverName} onChange={setField('actApproverName')} maxLength={150} /></label>
+            <label className={styles.field}>Посада керівника<input value={form.actApproverPosition} onChange={setField('actApproverPosition')} maxLength={150} /></label>
+            <label className={styles.field}>Члени комісії (по одному на рядок)<textarea rows={4} value={form.actCommissionMembers.join('\n')} onChange={(event) => setForm((current) => ({ ...current, actCommissionMembers: event.target.value.split('\n').slice(0, 20) }))} /></label>
             <NoticeText notice={profileNotice} />
             <button type="submit" className={styles.submit} disabled={busy}>
               Зберегти

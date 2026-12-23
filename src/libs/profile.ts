@@ -11,6 +11,13 @@ export interface ProfileInput {
   phone?: string;
   edrpou?: string;
   shortName?: string;
+  actDate?: string;
+  actCommunity?: string;
+  actCommissionChair?: string;
+  actCommissionChairPosition?: string;
+  actApproverName?: string;
+  actApproverPosition?: string;
+  actCommissionMembers?: string[];
 }
 
 const clean = (value: unknown) =>
@@ -35,6 +42,18 @@ export function parseProfile(body: unknown): ProfileInput | null {
     const value = clean(source[field]);
     if (value === null || value.length > PROFILE_FIELD_MAX) return null;
     result[field] = value;
+  }
+  for (const field of ['actDate', 'actCommunity', 'actCommissionChair', 'actCommissionChairPosition', 'actApproverName', 'actApproverPosition'] as const) {
+    if (!(field in source)) continue;
+    const value = clean(source[field]);
+    if (value === null || value.length > PROFILE_FIELD_MAX) return null;
+    result[field] = value;
+  }
+  if ('actCommissionMembers' in source) {
+    if (!Array.isArray(source.actCommissionMembers) || source.actCommissionMembers.length > 20) return null;
+    const members = source.actCommissionMembers.map(clean);
+    if (members.some((member) => member === null || member.length > PROFILE_FIELD_MAX)) return null;
+    result.actCommissionMembers = members as string[];
   }
   return result;
 }

@@ -41,7 +41,8 @@ const FamilyList = ({ families }: { families: FamilySummary[] }) => families.len
     </ul>;
 
 const HouseholdStatistics = () => {
-  const { status } = useSession();
+  const { status: sessionStatus, data: session } = useSession();
+  const status = sessionStatus === 'authenticated' && !session?.user?.id ? 'unauthenticated' : sessionStatus;
   const [settlement, setSettlement] = useState('');
   const [street, setStreet] = useState('');
   const [revision, setRevision] = useState(0);

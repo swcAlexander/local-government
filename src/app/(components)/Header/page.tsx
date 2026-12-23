@@ -14,8 +14,16 @@ const Header: React.FC = () => {
   const [authError, setAuthError] = useState('');
   const [authSuccess, setAuthSuccess] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const { data: session, status } = useSession();
+  const [twoFactorCode, setTwoFactorCode] = useState('');
+  const { data: session, status, update } = useSession();
   const { theme, setTheme } = useTheme();
+
+  useEffect(() => {
+    if (session?.twoFactorRequired) {
+      setIsAuthOpen(true);
+      setAuthError('');
+    }
+  }, [session?.twoFactorRequired]);
 
   const toggleMenu = () => {
     setIsMenuOpen(!isMenuOpen);
@@ -88,6 +96,24 @@ const Header: React.FC = () => {
         setPassword('');
         setEmail('');
       }
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+  const handleTwoFactorSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setIsSubmitting(true);
+    setAuthError('');
+    try {
+      const result = await update({ twoFactorCode });
+      if (!result?.user?.id) {
+        setAuthError('Код недійсний, час входу минув або забагато спроб. Спробуйте пізніше.');
+      } else {
+        setTwoFactorCode('');
+        setIsAuthOpen(false);
+      }
+    } catch {
+      setAuthError('Не вдалося підтвердити код. Спробуйте ще раз.');
     } finally {
       setIsSubmitting(false);
     }
@@ -261,7 +287,28 @@ const Header: React.FC = () => {
       <div className={styles.auth}>
         {status === 'loading' ? (
           <span className={styles.authLoading} aria-label="Завантаження сесії" />
-        ) : session?.user ? (
+        ) : session?.twoFactorRequired ? (
+          <>
+            <button type="button" className={styles.signInButton} onClick={() => setIsAuthOpen((open) => !open)}>
+              Підтвердити вхід
+            </button>
+            {isAuthOpen && (
+              <div className={styles.authMenu}>
+                <strong>Двофакторна автентифікація</strong>
+                <p>Введіть код із застосунку або один резервний код.</p>
+                <form className={styles.authForm} onSubmit={handleTwoFactorSubmit}>
+                  <input value={twoFactorCode} onChange={(event) => setTwoFactorCode(event.target.value)}
+                    autoComplete="one-time-code" maxLength={64} required aria-label="Код підтвердження" />
+                  {authError && <p className={styles.authError} role="alert">{authError}</p>}
+                  <button type="submit" disabled={isSubmitting}>Підтвердити</button>
+                </form>
+                <button type="button" className={styles.authTextButton} onClick={() => signOut()}>
+                  Скасувати вхід
+                </button>
+              </div>
+            )}
+          </>
+        ) : session?.user?.id ? (
           <>
             <button
               type="button"
@@ -413,6 +460,11 @@ const Header: React.FC = () => {
           <li className={styles.nav_list__item}>
             <a className={styles.nav_list__link} href="/pages/household" onClick={() => setIsMenuOpen(false)}>
               Погосподарська книга
+            </a>
+          </li>
+          <li className={styles.nav_list__item}>
+            <a className={styles.nav_list__link} href="/pages/documents" onClick={() => setIsMenuOpen(false)}>
+              Документи
             </a>
           </li>
           <li className={styles.nav_list__item}>

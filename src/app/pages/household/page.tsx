@@ -15,7 +15,8 @@ type ActiveModal =
   | null;
 
 const HouseholdPage = () => {
-  const { status } = useSession();
+  const { status: sessionStatus, data: session } = useSession();
+  const status = sessionStatus === 'authenticated' && !session?.user?.id ? 'unauthenticated' : sessionStatus;
   const [households, setHouseholds] = useState<Household[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [modal, setModal] = useState<ActiveModal>(null);

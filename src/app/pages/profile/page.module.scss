@@ -72,6 +72,16 @@
       opacity: 0.7;
     }
   }
+
+  textarea {
+    min-width: 0;
+    padding: 8px 12px;
+    border: 1px solid var(--secondary-bg-color);
+    border-radius: 8px;
+    background: transparent;
+    color: var(--text-color);
+    font: inherit;
+  }
 }
 
 .hint {
@@ -105,4 +115,23 @@
 
 .success {
   color: #2a8a3b;
+}
+
+.qrCode {
+  width: 220px;
+  max-width: 100%;
+}
+
+.factorForm {
+  display: grid;
+  gap: 14px;
+}
+
+.secret {
+  overflow-wrap: anywhere;
+}
+
+.recoveryCodes {
+  margin: 16px 0;
+  padding-left: 24px;
 }

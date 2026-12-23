@@ -13,4 +13,12 @@
 .document th, .document td { border: 1px solid #333; padding: 5px; text-align: center; overflow-wrap: anywhere; }
 .document td:nth-child(2), .document td:last-child { text-align: left; }
 @media (max-width: 700px) { .grid { grid-template-columns: 1fr 1fr; } .document { padding: 14px; overflow-x: auto; } }
-@media print { @page { size: landscape; margin: 12mm; } .page { max-width: none; padding: 0; } .editor { display: none; } .document { border: 0; padding: 0; font-size: 10pt; } .document table { font-size: 8pt; } }
+@media print {
+  @page { size: A4 portrait; margin: 12mm; }
+  :global(.appHeader), :global(.appFooter) { display: none !important; }
+  .page { width: 100%; max-width: none; margin: 0; padding: 0; }
+  .editor { display: none; }
+  .document { border: 0; padding: 0; font-size: 9pt; }
+  .document table { width: 100%; table-layout: fixed; font-size: 6pt; }
+  .document th, .document td { padding: 2px; }
+}

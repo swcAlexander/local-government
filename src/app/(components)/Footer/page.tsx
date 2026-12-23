@@ -6,7 +6,7 @@ import Instagram from '../SocialLinks/Instagram';
 
 const Footer: React.FC = () => {
   return (
-    <footer className={styles.footer}>
+    <footer className={`${styles.footer} appFooter`}>
         <div className={styles.footer__content}>
           <a href="/">
             <span className={styles.footer__logo}>LOCAL GOVERNMENT</span>

@@ -119,7 +119,7 @@ const Header: React.FC = () => {
     }
   };
   return (
-    <header className={styles.site_header}>
+    <header className={`${styles.site_header} appHeader`}>
       <div className={styles.logo}>
         <button
           className={`${styles.hamburger} ${styles.hamburger_vortex} ${

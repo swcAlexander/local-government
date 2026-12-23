@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useSession } from 'next-auth/react';
+import { signOut, useSession } from 'next-auth/react';
 import styles from './page.module.scss';
 
 interface Profile {
@@ -16,6 +16,7 @@ interface Profile {
   shortName: string;
   hasPassword: boolean;
   hasGoogle: boolean;
+  twoFactorEnabled: boolean;
 }
 
 type Notice = { type: 'error' | 'success'; text: string } | null;
@@ -28,7 +29,7 @@ const NoticeText = ({ notice }: { notice: Notice }) =>
   ) : null;
 
 const ProfilePage = () => {
-  const { status } = useSession();
+  const { data: session, status } = useSession();
   const [profile, setProfile] = useState<Profile | null>(null);
   const [form, setForm] = useState({
     fullName: '', position: '', settlement: '', organization: '',
@@ -39,9 +40,13 @@ const ProfilePage = () => {
   const [passwordNotice, setPasswordNotice] = useState<Notice>(null);
   const [passwords, setPasswords] = useState({ current: '', next: '', repeat: '' });
   const [busy, setBusy] = useState(false);
+  const [factorSetup, setFactorSetup] = useState<{ setup: string; secret: string; qrCode: string } | null>(null);
+  const [factorCode, setFactorCode] = useState('');
+  const [factorNotice, setFactorNotice] = useState<Notice>(null);
+  const [recoveryCodes, setRecoveryCodes] = useState<string[] | null>(null);
 
   useEffect(() => {
-    if (status !== 'authenticated') return;
+    if (status !== 'authenticated' || !session?.user?.id) return;
     let active = true;
     fetch('/api/profile', { cache: 'no-store' })
       .then(async (response) => {
@@ -64,7 +69,34 @@ const ProfilePage = () => {
     return () => {
       active = false;
     };
-  }, [status]);
+  }, [status, session?.user?.id]);
+
+  const factorAction = async (action: 'setup' | 'enable' | 'disable') => {
+    setBusy(true);
+    setFactorNotice(null);
+    try {
+      const response = await fetch('/api/profile/two-factor', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action, setup: factorSetup?.setup, code: factorCode }),
+      });
+      const body = await response.json();
+      if (!response.ok) throw new Error(body.error || 'Не вдалося змінити налаштування.');
+      if (action === 'setup') {
+        setFactorSetup(body);
+      } else if (action === 'enable') {
+        setRecoveryCodes(body.codes);
+        setFactorSetup(null);
+        setFactorCode('');
+      } else {
+        await signOut({ callbackUrl: '/' });
+      }
+    } catch (error) {
+      setFactorNotice({ type: 'error', text: error instanceof Error ? error.message : 'Не вдалося змінити налаштування.' });
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const saveProfile = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -119,8 +151,19 @@ const ProfilePage = () => {
     }
   };
 
+  if (recoveryCodes) return (
+    <main className={styles.page}>
+      <h1>Збережіть резервні коди</h1>
+      <p>Кожен код можна використати лише один раз. Вони показуються тільки зараз: збережіть їх у безпечному місці до виходу зі сторінки.</p>
+      <ul className={styles.recoveryCodes}>{recoveryCodes.map((code) => <li key={code}><code>{code}</code></li>)}</ul>
+      <p>Усі сесії завершено. Без програми автентифікації та резервного коду автоматичне відновлення доступу неможливе.</p>
+      <button className={styles.submit} type="button" onClick={() => signOut({ callbackUrl: '/' })}>
+        Я зберіг коди — увійти знову
+      </button>
+    </main>
+  );
   if (status === 'loading') return <main className={styles.page}><p>Завантаження...</p></main>;
-  if (status !== 'authenticated') {
+  if (status !== 'authenticated' || !session?.user?.id) {
     return (
       <main className={styles.page}>
         <h1>Профіль</h1>
@@ -278,6 +321,42 @@ const ProfilePage = () => {
               Зберегти пароль
             </button>
           </form>
+          <section className={`${styles.card} ${styles.passwordCard}`}>
+            <h2>Двофакторна автентифікація</h2>
+            <p className={styles.hint}>
+              {profile.twoFactorEnabled
+                ? 'Увімкнено для входу з паролем і через Google.'
+                : 'Додайте код із застосунку-автентифікатора до входу.'}
+            </p>
+            {!profile.twoFactorEnabled && !factorSetup && (
+              <>
+                {!session.twoFactorCanConfigure && <p>Для налаштування вийдіть і знову увійдіть.</p>}
+                <button type="button" className={styles.submit} disabled={busy || !session.twoFactorCanConfigure}
+                  onClick={() => factorAction('setup')}>Налаштувати</button>
+              </>
+            )}
+            {factorSetup && (
+              <>
+                <p>Відскануйте QR-код або введіть ключ вручну в застосунку.</p>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img className={styles.qrCode} src={factorSetup.qrCode} alt="QR-код для застосунку автентифікації" />
+                <code className={styles.secret}>{factorSetup.secret}</code>
+              </>
+            )}
+            {(factorSetup || profile.twoFactorEnabled) && (
+              <form className={styles.factorForm} onSubmit={(event) => { event.preventDefault(); factorAction(profile.twoFactorEnabled ? 'disable' : 'enable'); }}>
+                <label className={styles.field}>
+                  {profile.twoFactorEnabled ? 'Код із застосунку або резервний код' : 'Код із застосунку'}
+                  <input value={factorCode} onChange={(event) => setFactorCode(event.target.value)}
+                    autoComplete="one-time-code" maxLength={64} required />
+                </label>
+                <button type="submit" className={styles.submit} disabled={busy}>
+                  {profile.twoFactorEnabled ? 'Вимкнути захист' : 'Увімкнути захист'}
+                </button>
+              </form>
+            )}
+            <NoticeText notice={factorNotice} />
+          </section>
         </div>
       )}
     </main>

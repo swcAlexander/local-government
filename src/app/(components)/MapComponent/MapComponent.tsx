@@ -297,7 +297,7 @@ const MapComponent = () => {
       <h1 className="hidden">OpenStreetMap</h1>
       <div id="map" className={styles.map} style={{zIndex: 1 }}></div>
       {locationNotice && <p className={styles.notice} role="status">{locationNotice}</p>}
-      {status === 'authenticated' && (
+      {status === 'authenticated' && session?.user?.id && (
         <div className={styles.pointControls}>
           {!selecting ? (
             <button type="button" disabled={drawingActive} title={drawingActive ? 'Завершіть редагування на карті.' : undefined} onClick={() => {

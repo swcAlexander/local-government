@@ -102,6 +102,13 @@ const userSchema = new Schema(
       type: Date,
       select: false,
     },
+    authVersion: { type: Number, default: 0 },
+    twoFactorEnabled: { type: Boolean, default: false },
+    twoFactorSecret: { type: String, select: false },
+    twoFactorLastStep: { type: Number, select: false },
+    twoFactorRecoveryCodes: { type: [String], select: false },
+    twoFactorAttemptWindow: { type: Date, select: false },
+    twoFactorAttempts: { type: Number, select: false },
   },
   { versionKey: false, timestamps: true }
 );

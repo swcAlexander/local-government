@@ -106,3 +106,22 @@
 .success {
   color: #2a8a3b;
 }
+
+.qrCode {
+  width: 220px;
+  max-width: 100%;
+}
+
+.factorForm {
+  display: grid;
+  gap: 14px;
+}
+
+.secret {
+  overflow-wrap: anywhere;
+}
+
+.recoveryCodes {
+  margin: 16px 0;
+  padding-left: 24px;
+}

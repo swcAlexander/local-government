@@ -24,6 +24,7 @@ const toDto = (user: {
   avatarURL?: string;
   password?: string;
   googleId?: string;
+  twoFactorEnabled?: boolean;
 }) => ({
   email: user.email,
   fullName: user.fullName ?? '',
@@ -37,6 +38,7 @@ const toDto = (user: {
   avatarURL: user.avatarURL ?? '',
   hasPassword: Boolean(user.password),
   hasGoogle: Boolean(user.googleId),
+  twoFactorEnabled: Boolean(user.twoFactorEnabled),
 });
 
 export async function GET() {

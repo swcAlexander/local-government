@@ -7,7 +7,8 @@ import styles from './styles.module.scss';
 
 const AddHouseBlock = () => {
   const router = useRouter();
-  const { status } = useSession();
+  const { status: sessionStatus, data: session } = useSession();
+  const status = sessionStatus === 'authenticated' && !session?.user?.id ? 'unauthenticated' : sessionStatus;
 
   if (status === 'loading') return <main className={styles.addForm}>Завантаження...</main>;
   if (status === 'unauthenticated') {

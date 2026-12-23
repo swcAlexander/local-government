@@ -87,7 +87,7 @@ export default function WriteoffPage() {
       <label>Збережене майно<select value={selected} onChange={(event) => chooseItem(event.target.value)}><option value="">Нове найменування</option>{items.map((item) => <option key={`${item.name}:${item.unit}`} value={item.name}>{item.name} ({item.unit})</option>)}</select></label>
       <div className={styles.grid}>
         <label>Найменування майна<input value={name} onChange={(event) => setName(event.target.value)} maxLength={150} /></label>
-        <label>Одиниця виміру<input list="units" value={unit} onChange={(event) => setUnit(event.target.value)} maxLength={30} /><datalist id="units">{[...new Set(items.map((item) => item.unit))].map((value) => <option key={value} value={value} />)}</datalist></label>
+        <label>Одиниця виміру<input list="units" value={unit} onChange={(event) => setUnit(event.target.value)} maxLength={30} /><datalist id="units">{Array.from(new Set(items.map((item) => item.unit))).map((value) => <option key={value} value={value} />)}</datalist></label>
         <label>Кількість<input type="number" min="0" step="0.001" value={quantity} onChange={(event) => setQuantity(event.target.value)} /></label>
         <label>Ціна за одиницю, грн<input type="number" min="0" step="0.01" value={price} onChange={(event) => setPrice(event.target.value)} /></label>
         <label>Сума, грн<input value={sum.toFixed(2)} readOnly /></label>

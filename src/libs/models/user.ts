@@ -3,6 +3,45 @@ import { handlleSaveError, runValidateAtupdate } from './hooks';
 
 export const validRegex =
   /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)*$/;
+
+export interface IUser {
+  email: string;
+  password?: string;
+  subscription?: 'starter' | 'pro' | 'business';
+  avatarURL?: string;
+  fullName?: string;
+  position?: string;
+  settlement?: string;
+  manualMapLocation?: { latitude: number; longitude: number; katottg?: string; settlement?: string };
+  organization?: string;
+  katottg?: string;
+  phone?: string;
+  edrpou?: string;
+  shortName?: string;
+  actDate?: string;
+  actCommunity?: string;
+  actCommissionChair?: string;
+  actCommissionChairPosition?: string;
+  actApproverName?: string;
+  actApproverPosition?: string;
+  actCommissionMembers?: string[];
+  writeoffItems?: Array<{ name?: string; unit?: string }>;
+  token?: string;
+  googleId?: string;
+  verify?: boolean;
+  verificationToken?: string;
+  resetPasswordToken?: string;
+  resetPasswordExpires?: Date;
+  resetPasswordRequestedAt?: Date;
+  authVersion?: number;
+  twoFactorEnabled?: boolean;
+  twoFactorSecret?: string;
+  twoFactorLastStep?: number;
+  twoFactorRecoveryCodes?: string[];
+  twoFactorAttemptWindow?: Date;
+  twoFactorAttempts?: number;
+}
+
 const manualMapLocationSchema = new Schema(
   {
     latitude: { type: Number, required: true, min: -90, max: 90 },
@@ -12,7 +51,7 @@ const manualMapLocationSchema = new Schema(
   },
   { _id: false }
 );
-const userSchema = new Schema(
+const userSchema = new Schema<IUser>(
   {
     password: {
       type: String,
@@ -129,5 +168,5 @@ userSchema.post('findOneAndUpdate', handlleSaveError);
 userSchema.post('save', handlleSaveError);
 
 const User =
-  mongoose.models.user || mongoose.model('user', userSchema);
+  (mongoose.models.user as mongoose.Model<IUser> | undefined) || mongoose.model<IUser>('user', userSchema);
 export default User;
